@@ -1,0 +1,17 @@
+---
+import Base from '../layouts/Base.astro';
+import ToyTile from '../components/ToyTile.astro';
+import { toys } from '../lib/toys.js';
+import { site } from '../site.js';
+---
+<Base>
+  <main id="main" class="wrap">
+    <header class="masthead">
+      <h1>{site.name}</h1>
+      <p>{site.tagline}</p>
+    </header>
+    <ul class="grid">
+      {toys.map((toy) => <li><ToyTile toy={toy} /></li>)}
+    </ul>
+  </main>
+</Base>

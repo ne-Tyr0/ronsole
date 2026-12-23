@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stop at Ten</title>
+<style>
+  body { margin: 0; min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 24px; padding: 24px; font-family: system-ui, sans-serif; text-align: center; color: #16181d; background: #fff; }
+  output { font-size: clamp(4rem, 20vw, 9rem); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+  button { font: inherit; font-size: 1.25rem; font-weight: 700; min-width: 220px; padding: 18px 32px; border: 0; border-radius: 999px; background: #2547d0; color: #fff; cursor: pointer; }
+  button:active { transform: scale(0.97); }
+  p { margin: 0; max-width: 32ch; }
+</style>
+</head>
+<body>
+  <output id="time">10.00</output>
+  <button id="go" type="button">Start the clock</button>
+  <p id="note" role="status">Press start, count in your head, press stop at ten seconds.</p>
+<script>
+  const time = document.getElementById('time');
+  const go = document.getElementById('go');
+  const note = document.getElementById('note');
+  let started = null;
+  go.addEventListener('click', () => {
+    if (started === null) {
+      started = performance.now();
+      time.textContent = '??.??';
+      go.textContent = 'Stop the clock';
+      note.textContent = 'Counting. No peeking.';
+      return;
+    }
+    const seconds = (performance.now() - started) / 1000;
+    const off = Math.abs(seconds - 10);
+    started = null;
+    time.textContent = seconds.toFixed(2);
+    go.textContent = 'Try again';
+    note.textContent = off < 0.005 ? 'Exactly ten.' : `${off.toFixed(2)} seconds ${seconds > 10 ? 'late' : 'early'}.`;
+  });
+</script>
+</body>
+</html>

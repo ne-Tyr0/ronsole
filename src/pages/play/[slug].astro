@@ -1,0 +1,36 @@
+---
+import Base from '../../layouts/Base.astro';
+import ToyTile from '../../components/ToyTile.astro';
+import ReactToy from '../../components/ReactToy.jsx';
+import { toys } from '../../lib/toys.js';
+import { site } from '../../site.js';
+
+export function getStaticPaths() {
+  return toys.map((toy) => ({ params: { slug: toy.slug }, props: { toy } }));
+}
+
+const { toy } = Astro.props;
+const more = toys.filter((other) => other.slug !== toy.slug).slice(0, 3);
+---
+<Base title={toy.title} description={toy.blurb}>
+  <nav class="bar">
+    <a href="/">← All toys</a>
+    <span>{site.name}</span>
+  </nav>
+  <main id="main">
+    <div class="stage">
+      {toy.html
+        ? <iframe src={`/embed/${toy.slug}.html`} title={toy.title} allow="fullscreen; autoplay; clipboard-write"></iframe>
+        : <div class="stage-react"><ReactToy slug={toy.slug} client:only="react" /></div>}
+    </div>
+    <div class="wrap about">
+      <h1>{toy.title}</h1>
+      <p>{toy.blurb}</p>
+      {more.length > 0 && (
+        <ul class="grid">
+          {more.map((other) => <li><ToyTile toy={other} /></li>)}
+        </ul>
+      )}
+    </div>
+  </main>
+</Base>
