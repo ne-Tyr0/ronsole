@@ -99,6 +99,7 @@ body::after { content: ''; position: fixed; inset: 0; z-index: 5; pointer-events
   .bay:hover .a-right { transform: translateX(40px); }
   .bay:hover .a-sway { animation: sway 900ms ease-in-out infinite alternate; }
   .bay:hover .a-shake { animation: shake 260ms ease-in-out 3; }
+  .bay:hover .a-lit { opacity: 1; }
   .bay:hover .a-draw { animation: draw 1.4s var(--ease); }
 }
 .cart[href]:focus-visible { transform: translateY(4px); outline-offset: 2px; }
@@ -107,6 +108,8 @@ body::after { content: ''; position: fixed; inset: 0; z-index: 5; pointer-events
 
 .a-turn, .a-left, .a-right { transition: transform 620ms var(--ease); }
 .a-draw { stroke-dasharray: 100; }
+/* Lights that come on. Give each its own transition-delay to light them in a row. */
+.a-lit { opacity: 0; transition: opacity 140ms; }
 @keyframes roll { 0% { opacity: 1; transform: none; } 100% { opacity: 1; transform: translateY(420%); } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes rain { to { transform: translate(-20px, 55px); } }

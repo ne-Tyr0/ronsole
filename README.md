@@ -5,7 +5,7 @@ Ron + console. The name, tagline and highlighted letters live in `src/site.js`, 
 
 ```
 npm install
-npm run dev      # http://localhost:4321
+npm run dev      # http://localhost:4321/ronsole/
 npm run build    # static files in dist/
 ```
 
@@ -27,7 +27,7 @@ Then add the game, one of:
 | A React component | `Game.jsx` or `Game.tsx` | Needs a default export. Install any extra packages it imports. Tailwind is not set up. |
 
 And its label art, `label.svg`, with a `0 0 200 140` view box. Don't use ids inside it. For movement on hover, put one of these
-classes on a group: `a-turn`, `a-spin`, `a-rain`, `a-left`, `a-right`, `a-sway`, `a-shake`, `a-draw` (see `global.css`).
+classes on a group: `a-turn`, `a-spin`, `a-rain`, `a-left`, `a-right`, `a-sway`, `a-shake`, `a-draw`, `a-lit` (see `global.css`).
 Without a label the cartridge is plain plastic with its title.
 
 Images and sounds too big to inline go in `public/games/<slug>/`, referenced as `/games/<slug>/file.png`.
@@ -35,7 +35,7 @@ Images and sounds too big to inline go in `public/games/<slug>/`, referenced as 
 ## Sample cartridges
 
 Games with `"sample": true` are placeholders with no game behind them. Turn a sample into a real one by adding the game file
-and deleting that line. `showSamples: false` in `src/site.js` hides the rest.
+and deleting that line. `showSamples` in `src/site.js` hides or shows the rest.
 
 ## Layout
 
@@ -60,8 +60,12 @@ design/             the vibe test the look came from
 - One typeface: Archivo, wide and heavy for titles.
 - On a game page the game fills the screen; everything else sits below it.
 
-## Before launch
+## Publishing
 
-- Register a domain, then set `site` in `astro.config.mjs`.
-- Hide or replace the samples.
-- Add a share image (Open Graph) and a sitemap.
+A push to `main` builds the site and puts it on GitHub Pages at https://ne-tyr0.github.io/ronsole/ (`.github/workflows/pages.yml`).
+
+## Before moving to a domain
+
+- Register a domain, then set `site` and delete `base` in `astro.config.mjs`. Until then every link starts with `base` from `src/site.js`.
+- Samples show only in `npm run dev` (`showSamples` in `src/site.js`).
+- A game's share picture is `"image": "games/<slug>/share.png"` in its `meta.json`, 1200 by 630. The home page has none yet, and there is no sitemap.

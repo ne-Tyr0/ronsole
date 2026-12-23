@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="/games/move-on-meter/">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Move-On Meter: Nine Nights</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Figtree:wght@400;600;800&family=Sansita+Swashed:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="cv" role="img" data-a="share.by"></canvas><div id="vg"></div>
+
+<canvas id="ir"></canvas>
+<div class="ov" id="title">
+  <div id="logo" role="heading" aria-level="1" aria-label="Move-On Meter"></div>
+  <div id="langs" role="group" aria-label="Language, Wika" hidden></div>
+  <div id="menu">
+    <p class="s" data-t="title.tagline"></p>
+    <button class="go" id="bStart"></button>
+    <div class="q">
+      <button id="bTree"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l5 6h-3l4 5h-3l4 5H5l4-5H6l4-5H7zM12 19v2.5"/></svg><span data-t="title.tree"></span></button>
+      <button id="bNights"><svg class="i" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 119.5 4a7 7 0 0010.5 10.5z"/></svg><span data-t="title.nights"></span></button>
+      <button id="bGames"><svg class="i" viewBox="0 0 24 24"><path d="M7 8h10a5 5 0 014.6 7l-.8 2a2.6 2.6 0 01-4.6.4L15 16H9l-1.200 1.400a2.600 2.600 0 01-4.600-.4l-.8-2A5 5 0 017 8zM7.500 10.800v3M6 12.300h3M16 11.500h.01M18 13.500h.01"/></svg><span data-t="title.games"></span></button>
+      <button id="bSeasons"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10.500h16M8 3.500v4M16 3.500v4M9 15l2 2 4-4"/></svg><span data-t="title.seasons"></span></button>
+      <button id="bSet"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/></svg><span data-t="title.settings"></span></button>
+    </div>
+    <small data-t="title.by"></small>
+  </div>
+</div>
+
+<div id="hud" hidden>
+  <div id="meter"><div class="l"><b id="mL">Move-On</b><span id="mV">0%</span></div><svg id="bulbs" viewBox="0 0 300 27" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+  <button class="m" id="bBook" data-a="book.title"><svg class="i" viewBox="0 0 24 24"><path d="M6 3.500h12.500v17H6a2 2 0 01-2-2v-13a2 2 0 012-2zM8.500 3.500v17M11.500 8h4M11.500 11.500h4"/></svg></button>
+  <button class="m" id="bMenu" data-a="ui.pause"><svg class="i" viewBox="0 0 24 24"><path d="M8.500 5v14M15.500 5v14" stroke-width="3.400"/></svg></button>
+  <div id="goal" hidden></div>
+</div>
+<div id="tabs" hidden></div>
+<button class="go" id="sleep" hidden data-t="ui.end-night"></button>
+<button id="skip" hidden></button>
+<div id="pop" aria-live="polite"></div>
+<div id="sub" role="status" hidden></div>
+
+<div id="dlg" hidden><canvas id="face" width="224" height="280"></canvas><div class="who" id="who"></div><div class="sheet"><div id="txt"></div><div id="opts" hidden></div><span class="n" id="nx"></span></div></div>
+<div class="ov dim" id="res" hidden style="z-index:26"><div class="sheet"><h2 id="rT"></h2><div class="st" id="rS"></div><p id="rP"></p><div class="or" id="rO"></div><button class="go" id="rB"></button></div></div>
+<div class="ov" id="card" hidden></div>
+<div class="ov dim" id="how" hidden><div class="sheet"><h2 id="hT"></h2><p id="hP"></p><small id="hK" hidden></small><button class="go" id="hB"></button></div></div>
+
+<div id="pal" hidden></div><div id="act" hidden></div><div id="cap" hidden><div class="sheet"></div></div>
+
+<div id="line" aria-live="polite"></div><div id="tag"></div>
+<div class="ov cine" id="black"><h2 data-t="ending.black"></h2></div>
+<div class="ov cine" id="song"><div>
+  <p data-t="lifetime.best"></p>
+  <h2 data-t="lifetime.play"></h2>
+  <p data-t="lifetime.tab"></p>
+  <div class="row"><a class="b" href="https://open.spotify.com/search/Lifetime%20Ben%26Ben" target="_blank" rel="noopener">Spotify</a><a class="b" href="https://www.youtube.com/results?search_query=Lifetime+Ben%26Ben" target="_blank" rel="noopener">YouTube</a></div>
+  <div class="row"><button class="go" id="sOn" data-t="lifetime.playing"></button><button id="sOff" data-t="lifetime.use-game"></button></div>
+  <small data-t="lifetime.fans"></small>
+</div></div>
+<div class="ov cine" id="mont"><div><div id="pola"><canvas id="pc" width="720" height="516"></canvas><span><b id="pD"></b><small id="pN"></small></span></div><p id="mL2"></p></div></div>
+<div class="ov cine" id="cred"><div id="roll"></div></div>
+<div class="ov cine" id="phone"><div id="ph"><header><i></i><div><b>S</b><small id="pS"></small></div></header><div id="ms"></div><footer id="pF"></footer></div></div>
+<div class="ov cine" id="last"><div><h2 id="lH"></h2><p id="lP"></p></div></div>
+
+<div id="studio" hidden><div class="seg" id="seg"></div><div id="tray"></div><div class="end"><button id="stX"></button><button id="stU"></button><button class="go" id="stS"></button></div></div>
+<div id="vis" hidden><div class="sheet"><h2 id="vH"></h2><p id="vP"></p><div class="row" id="vB"></div></div></div>
+
+<div class="ov dim" id="modal" hidden style="z-index:40"><div class="sheet" role="dialog" aria-modal="true"><h2 id="oT"></h2><div id="oB"></div><div class="row foot"><button id="oX" data-t="ui.close"></button></div></div></div>
+
+<script src="js/lang/en.js"></script>
+<script src="js/lang/tl.js"></script>
+<script src="js/core.js"></script>
+<script src="js/bank.js"></script>
+<script src="js/score.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/art.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/story.js"></script>
+<script src="js/games.js"></script>
+<script src="js/house.js"></script>
+<script src="js/ending.js"></script>
+<script src="js/tree.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

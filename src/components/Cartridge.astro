@@ -1,9 +1,10 @@
 ---
+import { base } from '../site.js';
 const { toy, heading: Heading = 'h2', still = false } = Astro.props;
 const Tag = still ? 'div' : 'a';
 ---
 <div class="bay">
-  <Tag class="cart" href={still ? undefined : `/play/${toy.slug}`} style={`--c:${toy.color};view-transition-name:cart-${toy.slug}`}>
+  <Tag class="cart" href={still ? undefined : `${base}play/${toy.slug}`} style={`--c:${toy.color};view-transition-name:cart-${toy.slug}`}>
     <span class="shell">
       <span class="label">
         <span class="art" aria-hidden="true" set:html={toy.label ?? ''} />

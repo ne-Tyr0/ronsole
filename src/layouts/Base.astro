@@ -1,9 +1,9 @@
 ---
 import '@fontsource-variable/archivo/standard.css';
 import '../styles/global.css';
-import { site } from '../site.js';
+import { base, site } from '../site.js';
 
-const { title, description = site.tagline } = Astro.props;
+const { title, description = site.tagline, image } = Astro.props;
 const fullTitle = title ? `${title} · ${site.name}` : site.name;
 ---
 <!doctype html>
@@ -16,9 +16,12 @@ const fullTitle = title ? `${title} · ${site.name}` : site.name;
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
+    <meta property="og:url" content={new URL(Astro.url.pathname, Astro.site)} />
+    {image && <meta property="og:image" content={new URL(base + image, Astro.site)} />}
+    {image && <meta name="twitter:card" content="summary_large_image" />}
     <meta name="theme-color" content="#efefec" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#17171a" media="(prefers-color-scheme: dark)" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
     <script is:inline>
       try {
         const theme = localStorage.getItem('theme');

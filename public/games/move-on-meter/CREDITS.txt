@@ -1,0 +1,15 @@
+Move-On Meter: Siyam na Gabi, a Ronfun game
+
+Music: original to this game. "Tono ni S" is written as a kundiman: 3/4, first half in D minor, second half in D major.
+The notes are performed live in the browser on recordings of real instruments.
+
+Recorded instruments
+- Upright piano, strumstick, kalimba, glockenspiel, soprano recorder, harmonica, FM piano, cajon, shaker, claps, tambourine, sleigh bells, hi-hat, bell tree, triangle:
+  Versilian Community Sample Library (VCSL), CC0 1.0. https://github.com/sgossner/VCSL
+- Solo violin, cello section, contrabass, bass drum, snare drum:
+  Versilian Studios Chamber Orchestra 2, Community Edition, CC0 1.0. https://github.com/sgossner/VSCO-2-CE
+- Nylon guitar: tonejs-instruments by N. Brosowsky, CC BY 3.0. https://github.com/nbrosowsky/tonejs-instruments
+  Changes: trimmed, levelled, retuned by a few cents and packed into one file.
+
+Fonts: Sansita Swashed, Figtree, Caveat (SIL Open Font License), served by Google Fonts.
+"Lifetime" by Ben&Ben is only linked to. This game is not affiliated with Ben&Ben.
