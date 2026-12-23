@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>Contact sheet</title><style>body{margin:0;background:#1b2b3c;color:#fff;font:11px sans-serif;display:grid;grid-template-columns:repeat(auto-fill,118px)}div{text-align:center}img{width:112px;height:112px;display:block;margin:auto}</style><body><script type="module">
+import {Stage} from './gl.js'; import * as T from './things.js';
+const cv=document.createElement('canvas'); const s=new Stage(cv); s.size(100,100,1); s.picture(T.landMap()); let tri=0; const t0=performance.now();
+const show=(n,f)=>{const d=document.createElement('div'),i=new Image(); i.src=s.photo(f,150,[.8,.85,.95]); d.append(i,n); document.body.append(d)};
+const Q=new URLSearchParams(location.search), set=Q.get('set')||'THINGS', from=Number(Q.get('from')||0), to=Number(Q.get('to')||999);
+if(set==='HOMES') for(const [k,h] of Object.entries(T.HOMES)) show(k,(g)=>{const o={size:.62,x:0,y:k==='room'?.3:0,rot:[.2,-.5,0]};if(k==='room'||k==='globe'||k==='phone')o.rot=[.12,0,0];g.put(s.mesh(h.body()),{...o,pat:h.pat});if(h.extra)g.put(s.mesh(h.extra()),{...o,rot:k==='room'?[.12,0,0]:[0,0,0]});if(h.disk)g.put(s.mesh(h.disk()),{...o,rot:[.3,0,-.15],pat:3});if(h.glass)g.put(s.mesh(h.glass()),{...o,glass:1})});
+else for(const [k,f] of Object.entries(T[set]).slice(from,to)){const m=f(); tri+=m.i.length/3; const e=s.mesh(m); const gl=set==='THINGS'&&T.GLASS[k]&&s.mesh(T.GLASS[k]()); if(set==='THINGS'&&new URLSearchParams(location.search).get('few')&&!['whale','jar','moon','golf','sock'].includes(k))continue; show(k+' '+m.i.length/3,(g)=>{g.put(e,{size:.98,rot:[.18,-.35,0]});if(gl)g.put(gl,{size:.98,rot:[.18,-.35,0],glass:1})})}
+document.body.append(document.createElement('br'));window.info={tri,ms:performance.now()-t0};
+</script>

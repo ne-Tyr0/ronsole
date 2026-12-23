@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">
+<title>Earth Is Full</title>
+<link rel="preload" href="../games/earth-is-full/font/park-bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../games/earth-is-full/style.css">
+<link rel="modulepreload" href="../games/earth-is-full/gl.js">
+<link rel="modulepreload" href="../games/earth-is-full/things.js">
+<link rel="modulepreload" href="../games/earth-is-full/signs.js">
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<button id="tap" type="button" aria-label="Launch"></button>
+<div id="label" aria-hidden="true"></div>
+<div id="notes" aria-hidden="true"></div>
+<p id="hint" aria-hidden="true">Tap to launch</p>
+<section id="end" hidden aria-labelledby="lost"><div class="unseen"><h2 id="lost"></h2><p id="why"></p><p id="total"></p></div><button id="again" type="button">Try again</button><button id="mess" type="button"></button><button id="share" type="button">Share</button></section>
+<button id="sound" type="button"></button>
+<section id="shelf" hidden aria-labelledby="shelfname"><div class="top"><div><h2 id="shelfname">Field guide</h2><p id="tally"></p></div><button id="close" type="button">Close</button></div><ul id="key"></ul><div id="grid"></div><p id="credit">Every sound is a real recording. Nature by the National Park Service, from Yellowstone. Instruments from the Versilian Community Sample Library. Clock, vacuum cleaner, squeaks and hinges by Saaabaaato, ezwa, stephan and leonmire.</p></section>
+<p id="say" role="status"></p>
+<p id="sorry" hidden>This game needs a newer browser, or one with 3D graphics turned on.</p>
+<script type="module" src="../games/earth-is-full/main.js"></script>
+</body>
+</html>
