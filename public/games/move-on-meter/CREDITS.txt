@@ -1,4 +1,4 @@
-Move-On Meter: Siyam na Gabi, a Ronfun game
+Move-On Meter: Siyam na Gabi, a Ronsole game
 
 Music: original to this game. "Tono ni S" is written as a kundiman: 3/4, first half in D minor, second half in D major.
 The notes are performed live in the browser on recordings of real instruments.

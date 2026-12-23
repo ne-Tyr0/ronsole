@@ -223,7 +223,7 @@
       ['credits.tasks', `${av}%`],
       ['credits.song', H.song ? 'credits.song-lifetime' : 'credits.song-tune'],
       ['credits.instruments', 'credits.instruments-list'],
-      ['credits.game-by', 'Ronfun'],
+      ['credits.game-by', 'Ronsole'],
     ];
     $('#roll').replaceChildren(
       R.el('h2', { textContent: R.L('ui.subtitle') }),
