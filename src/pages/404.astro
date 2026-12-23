@@ -1,9 +1,10 @@
 ---
 import Base from '../layouts/Base.astro';
+import FlipBoard from '../components/FlipBoard.astro';
 ---
 <Base title="Not found">
-  <main id="main" class="wrap masthead">
-    <h1>Empty drawer</h1>
-    <p>There is nothing at this address. <a href="/">See all the toys</a>.</p>
+  <main id="main">
+    <FlipBoard text="404" />
+    <div class="wrap intro"><p>There's no cartridge in this slot. <a href="/">Back to the shelf</a></p></div>
   </main>
 </Base>

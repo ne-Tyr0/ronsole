@@ -1,0 +1,12 @@
+---
+import Cartridge from './Cartridge.astro';
+const { toys } = Astro.props;
+---
+<ul class="shelf">
+  {toys.map((toy) => (
+    <li>
+      <Cartridge toy={toy} />
+      <p>{toy.blurb}</p>
+    </li>
+  ))}
+</ul>

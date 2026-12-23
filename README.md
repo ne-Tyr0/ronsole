@@ -1,7 +1,7 @@
-# Odd Drawer
+# Ronsole
 
-A static site of small games and toys. Astro, with React only on pages that need it.
-"Odd Drawer" is a working name: change it in `src/site.js`.
+A static site of small games, shown as cartridges on a shelf. Astro, with React only on pages that need it.
+Ron + console. The name, tagline and highlighted letters live in `src/site.js`, and the flip board follows.
 
 ```
 npm install
@@ -14,10 +14,10 @@ npm run build    # static files in dist/
 Make a folder `src/games/<slug>/` (the slug becomes the URL: `/play/<slug>`) with a `meta.json`:
 
 ```json
-{ "title": "My Game", "blurb": "One sentence.", "added": "2026-12-23", "color": "sun" }
+{ "title": "My Game", "blurb": "One sentence.", "added": "2026-12-23", "color": "#3158ec" }
 ```
 
-`color` is `tomato`, `cobalt`, `leaf`, `sun` or `pink`. Add `"draft": true` to show it only in `npm run dev`.
+`color` is the plastic of the cartridge, any hex. Pick a bright or mid tone. Add `"draft": true` to show it only in `npm run dev`.
 
 Then add the game, one of:
 
@@ -26,31 +26,42 @@ Then add the game, one of:
 | A single HTML file | `index.html` | Runs in its own frame, so its styles can't clash with the site. No edits needed. |
 | A React component | `Game.jsx` or `Game.tsx` | Needs a default export. Install any extra packages it imports. Tailwind is not set up. |
 
+And its label art, `label.svg`, with a `0 0 200 140` view box. Don't use ids inside it. For movement on hover, put one of these
+classes on a group: `a-turn`, `a-spin`, `a-rain`, `a-left`, `a-right`, `a-sway`, `a-shake`, `a-draw` (see `global.css`).
+Without a label the cartridge is plain plastic with its title.
+
 Images and sounds too big to inline go in `public/games/<slug>/`, referenced as `/games/<slug>/file.png`.
 
-The homepage, game page and newest-first order update on their own. A broken `meta.json` fails the build with a message.
+## Sample cartridges
+
+Games with `"sample": true` are placeholders with no game behind them. Turn a sample into a real one by adding the game file
+and deleting that line. `showSamples: false` in `src/site.js` hides the rest.
 
 ## Layout
 
 ```
 src/
-  games/<slug>/     one folder per game
+  games/<slug>/     one folder per game: meta.json, label.svg, the game
+  parts/            loose parts in the tray (drop in another SVG to add one)
   lib/toys.js       finds and checks the games
   pages/            home, /play/<slug>, /embed/<slug>.html, 404
-  layouts/          shared <head>
-  components/       tile, React loader
-  styles/global.css colours, type, spacing
+  components/       cartridge, shelf, flip board, parts tray, light switch, React loader
+  scripts/          flip board and parts tray behaviour
+  styles/global.css colours, type, spacing, hover motion
+design/             the vibe test the look came from
 ```
 
 ## Look
 
-- The page is quiet (cool off-white, near-black text); each game owns one loud colour.
-- One typeface: Bricolage Grotesque, served from the site.
-- The newest game gets a full-width tile.
+- The site is neutral and follows the system theme: off-black or off-white. The Lights switch overrides it. Colour only comes from the games.
+- Cartridges sit in slots. Hover lifts one so its pins show and its label moves; pressing pushes it in.
+- The flip board flips to the games' colours when touched. The same discs dissolve the shelf into the parts tray.
+- Faint scanlines over the site, never over a running game.
+- One typeface: Archivo, wide and heavy for titles.
 - On a game page the game fills the screen; everything else sits below it.
-- Copy is short and plain. No accounts, pop-ups or ads in the way of playing.
 
 ## Before launch
 
-- Pick the real name and domain, then set `site` in `astro.config.mjs`.
+- Register a domain, then set `site` in `astro.config.mjs`.
+- Hide or replace the samples.
 - Add a share image (Open Graph) and a sitemap.

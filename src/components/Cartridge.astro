@@ -1,0 +1,15 @@
+---
+const { toy, heading: Heading = 'h2', still = false } = Astro.props;
+const Tag = still ? 'div' : 'a';
+---
+<div class="bay">
+  <Tag class="cart" href={still ? undefined : `/play/${toy.slug}`} style={`--c:${toy.color};view-transition-name:cart-${toy.slug}`}>
+    <span class="shell">
+      <span class="label">
+        <span class="art" aria-hidden="true" set:html={toy.label ?? ''} />
+        <Heading class="plate">{toy.title}</Heading>
+      </span>
+    </span>
+    <span class="pins" aria-hidden="true"></span>
+  </Tag>
+</div>

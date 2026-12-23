@@ -1,5 +1,5 @@
 ---
-import '@fontsource-variable/bricolage-grotesque';
+import '@fontsource-variable/archivo/standard.css';
 import '../styles/global.css';
 import { site } from '../site.js';
 
@@ -16,8 +16,15 @@ const fullTitle = title ? `${title} · ${site.name}` : site.name;
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
-    <meta name="theme-color" content="#f3f5f7" />
+    <meta name="theme-color" content="#efefec" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#17171a" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script is:inline>
+      try {
+        const theme = localStorage.getItem('theme');
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+      } catch {}
+    </script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>

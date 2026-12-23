@@ -1,0 +1,27 @@
+<button class="lights" type="button" role="switch" aria-checked="false"><span>Lights</span><i aria-hidden="true"></i></button>
+<script>
+  // Follows the system. Flipping the switch away from the system theme is remembered;
+  // flipping it back forgets the choice, so the site follows the system again.
+  const root = document.documentElement;
+  const button = document.querySelector('.lights');
+  const system = matchMedia('(prefers-color-scheme: light)');
+  const systemTheme = () => (system.matches ? 'light' : 'dark');
+  const theme = () => root.dataset.theme ?? systemTheme();
+  const sync = () => {
+    button.setAttribute('aria-checked', String(theme() === 'light'));
+    dispatchEvent(new Event('themechange'));
+  };
+  button.addEventListener('click', () => {
+    const next = theme() === 'light' ? 'dark' : 'light';
+    const follow = next === systemTheme();
+    if (follow) delete root.dataset.theme;
+    else root.dataset.theme = next;
+    try {
+      if (follow) localStorage.removeItem('theme');
+      else localStorage.setItem('theme', next);
+    } catch {}
+    sync();
+  });
+  system.addEventListener('change', sync);
+  sync();
+</script>

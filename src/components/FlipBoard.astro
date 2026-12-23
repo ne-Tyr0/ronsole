@@ -1,0 +1,10 @@
+---
+import { toys } from '../lib/toys.js';
+const { text, highlight = 0 } = Astro.props;
+---
+<h1 class="board">
+  <canvas data-board={text} data-highlight={highlight} data-colors={toys.map((t) => t.color).join()} role="img" aria-label={text}></canvas>
+</h1>
+<script>
+  import '../scripts/flip-board.js';
+</script>

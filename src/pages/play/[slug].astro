@@ -1,36 +1,42 @@
 ---
 import Base from '../../layouts/Base.astro';
-import ToyTile from '../../components/ToyTile.astro';
+import Cartridge from '../../components/Cartridge.astro';
 import ReactToy from '../../components/ReactToy.jsx';
+import Shelf from '../../components/Shelf.astro';
 import { toys } from '../../lib/toys.js';
-import { site } from '../../site.js';
 
 export function getStaticPaths() {
   return toys.map((toy) => ({ params: { slug: toy.slug }, props: { toy } }));
 }
 
 const { toy } = Astro.props;
-const more = toys.filter((other) => other.slug !== toy.slug).slice(0, 3);
+const here = toys.findIndex((other) => other.slug === toy.slug);
+const next = [...toys.slice(here + 1), ...toys.slice(0, here)].slice(0, 4);
 ---
 <Base title={toy.title} description={toy.blurb}>
-  <nav class="bar">
-    <a href="/">← All toys</a>
-    <span>{site.name}</span>
+  <nav class="bar wrap">
+    <a href="/">← All games</a>
   </nav>
   <main id="main">
     <div class="stage">
-      {toy.html
-        ? <iframe src={`/embed/${toy.slug}.html`} title={toy.title} allow="fullscreen; autoplay; clipboard-write"></iframe>
-        : <div class="stage-react"><ReactToy slug={toy.slug} client:only="react" /></div>}
+      {toy.html && <iframe src={`/embed/${toy.slug}.html`} title={toy.title} allow="fullscreen; autoplay; clipboard-write"></iframe>}
+      {toy.isReact && <div class="stage-react"><ReactToy slug={toy.slug} client:only="react" /></div>}
+      {toy.sample && (
+        <div class="stage-empty">
+          <p><strong>This cartridge is a sample.</strong> The real game will run here, filling this screen.</p>
+        </div>
+      )}
     </div>
     <div class="wrap about">
-      <h1>{toy.title}</h1>
-      <p>{toy.blurb}</p>
-      {more.length > 0 && (
-        <ul class="grid">
-          {more.map((other) => <li><ToyTile toy={other} /></li>)}
-        </ul>
-      )}
+      <Cartridge toy={toy} heading="span" still />
+      <div>
+        <h1>{toy.title}</h1>
+        <p>{toy.blurb}</p>
+      </div>
+    </div>
+    <div class="wrap">
+      <h2 class="next">Next on the shelf</h2>
+      <Shelf toys={next} />
     </div>
   </main>
 </Base>

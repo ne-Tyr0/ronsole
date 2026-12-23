@@ -1,59 +1,167 @@
+/* The site itself is neutral. Colour only ever comes from the games. */
+/* Registered so they can fade when the lights change, and so the canvases can read them. */
+@property --ground { syntax: '<color>'; inherits: true; initial-value: #17171a; }
+@property --raised { syntax: '<color>'; inherits: true; initial-value: #212125; }
+@property --line { syntax: '<color>'; inherits: true; initial-value: #3b3b41; }
+@property --slot { syntax: '<color>'; inherits: true; initial-value: #08080a; }
+@property --lip { syntax: '<color>'; inherits: true; initial-value: #34343a; }
+@property --dot { syntax: '<color>'; inherits: true; initial-value: #242428; }
+@property --ink { syntax: '<color>'; inherits: true; initial-value: #edece8; }
+@property --muted { syntax: '<color>'; inherits: true; initial-value: #aeaca7; }
+@property --scan { syntax: '<color>'; inherits: true; initial-value: rgb(0 0 0 / 0.14); }
 :root {
-  --ground: #f3f5f7;
-  --ink: #16181d;
-  --muted: #50555f;
-  --radius: 20px;
-  --gap: clamp(12px, 2vw, 20px);
-  --edge: clamp(16px, 4vw, 40px);
-  --bar: 56px;
-  font-family: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  /* light, dark. Follows the system unless the Lights switch sets data-theme. */
+  color-scheme: light dark;
+  --ground: light-dark(#efefec, #17171a);
+  --raised: light-dark(#e3e3df, #212125);
+  --line: light-dark(#c4c4bf, #3b3b41);
+  --slot: light-dark(#2a2a2d, #08080a);
+  --lip: light-dark(#cdcdc8, #34343a);
+  --dot: light-dark(#e2e2de, #242428);
+  --ink: light-dark(#1b1b1e, #edece8);
+  --muted: light-dark(#56565a, #aeaca7);
+  --scan: light-dark(rgb(0 0 0 / 0.035), rgb(0 0 0 / 0.14));
+  --edge: clamp(16px, 4vw, 48px);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
   color: var(--ink);
   background: var(--ground);
-  color-scheme: light;
+  font-family: 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif;
+  transition: --ground 350ms ease, --raised 350ms ease, --line 350ms ease, --slot 350ms ease, --lip 350ms ease, --dot 350ms ease, --ink 350ms ease, --muted 350ms ease, --scan 350ms ease;
 }
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
 
 * { box-sizing: border-box; margin: 0; }
 ul { list-style: none; padding: 0; }
 a { color: inherit; }
-body { min-height: 100dvh; line-height: 1.45; }
-:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+button { font: inherit; color: inherit; }
+body { min-height: 100dvh; line-height: 1.5; overflow-x: clip; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
 
-.skip { position: absolute; left: var(--edge); top: -100px; background: var(--ink); color: var(--ground); padding: 10px 16px; z-index: 2; }
+/* Scanlines sit over the site, but never over a running game (.stage is higher). */
+body::after { content: ''; position: fixed; inset: 0; z-index: 5; pointer-events: none; background: repeating-linear-gradient(transparent 0 2px, var(--scan) 2px 3px); }
+
+.skip { position: absolute; left: var(--edge); top: -100px; z-index: 9; padding: 10px 16px; background: var(--ink); color: var(--ground); }
 .skip:focus { top: 8px; }
+.wrap { width: min(100%, 1320px); margin-inline: auto; padding-inline: var(--edge); }
 
-.wrap { width: min(100%, 1120px); margin-inline: auto; padding-inline: var(--edge); }
+/* Flip board */
+.board { line-height: 0; }
+.board canvas { display: block; width: 100%; cursor: crosshair; touch-action: pan-y; }
+.intro { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 32px; padding-block: 20px 8px; }
+.intro p { font-size: clamp(1.125rem, 1.8vw, 1.375rem); max-width: 44ch; }
 
-.masthead { padding-block: clamp(48px, 10vh, 112px) clamp(32px, 6vh, 56px); }
-.masthead h1 { font-size: clamp(3.25rem, 12vw, 8rem); line-height: 0.95; letter-spacing: -0.035em; font-weight: 800; }
-.masthead p { margin-top: 20px; max-width: 34ch; font-size: clamp(1.125rem, 2.4vw, 1.5rem); color: var(--muted); }
+.lights { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; padding: 0; border: 0; background: none; font-weight: 600; cursor: pointer; }
+.lights i { position: relative; width: 52px; height: 28px; border-radius: 4px; background: var(--slot); }
+.lights i::before { content: ''; position: absolute; inset: 3px auto 3px 3px; width: 22px; border-radius: 2px; background: #edece8; transition: transform 160ms var(--ease); }
+.lights[aria-checked='true'] i::before { transform: translateX(24px); }
 
-.grid { display: grid; gap: var(--gap); grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); padding-bottom: 64px; }
-/* The newest toy gets the full row. */
-.masthead + .grid > li:first-child { grid-column: 1 / -1; }
+/* Shelf: every cartridge sits in a slot on one long rail */
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 215px), 1fr)); row-gap: clamp(36px, 5vw, 64px); padding-block: 0 clamp(56px, 8vw, 104px); overflow-x: clip; }
+.shelf li { position: relative; }
+.shelf p { max-width: 30ch; padding: 14px clamp(10px, 1.6vw, 22px) 0; color: var(--muted); }
+.bay { position: relative; padding: 32px clamp(10px, 1.6vw, 22px) 12px; clip-path: inset(-60px -20px 0); }
+/* Dark slit behind the cartridge, front lip over it */
+.bay::before { content: ''; position: absolute; inset: auto 0 12px; height: 8px; background: var(--slot); }
+.bay::after { content: ''; position: absolute; inset: auto 0 0; height: 12px; background: var(--lip); }
+/* Carry the rail past a short last row */
+.shelf li:last-child .bay { clip-path: inset(-60px -100vw 0 -20px); }
+.shelf li:last-child .bay::before, .shelf li:last-child .bay::after { right: -100vw; }
 
-.tile { display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; height: 100%; min-height: 240px; padding: 24px; border-radius: var(--radius); text-decoration: none; transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-.tile h2 { font-size: clamp(1.75rem, 4vw, 2.75rem); line-height: 1; letter-spacing: -0.02em; font-weight: 800; }
-.tile p { max-width: 40ch; font-size: 1rem; }
-@media (hover: hover) { .tile:hover { transform: translateY(-3px); } }
-.tile:active { transform: scale(0.99); }
+.cart { display: block; position: relative; color: #17171a; text-decoration: none; transform: translateY(38px); transition: transform 320ms var(--ease); }
+.shell {
+  display: block; position: relative; padding: 36px 9% 30px; background: var(--c);
+  /* Stepped shoulders */
+  clip-path: polygon(5% 0, 95% 0, 95% 20px, 100% 20px, 100% 100%, 0 100%, 0 20px, 5% 20px);
+  box-shadow: inset 0 3px 0 rgb(255 255 255 / 0.32), inset 5px 0 0 rgb(255 255 255 / 0.14), inset -5px 0 0 rgb(0 0 0 / 0.16), inset 0 -5px 0 rgb(0 0 0 / 0.2);
+}
+/* Grip ridges along the top, thumb arrow at the bottom */
+.shell::before { content: ''; position: absolute; inset: 10px 11% auto; height: 14px; background: repeating-linear-gradient(90deg, rgb(0 0 0 / 0.26) 0 4px, rgb(255 255 255 / 0.2) 4px 6px, transparent 6px 11px); }
+.shell::after { content: ''; position: absolute; left: 50%; bottom: 10px; width: 20px; height: 11px; margin-left: -10px; background: rgb(0 0 0 / 0.28); clip-path: polygon(0 0, 100% 0, 50% 100%); }
 
-/* One colour per toy. Text colours are picked for contrast. */
-.c-tomato { background: #ff6a4d; color: #1c0803; }
-.c-cobalt { background: #2547d0; color: #fff; }
-.c-leaf { background: #1f7a4d; color: #fff; }
-.c-sun { background: #ffc933; color: #221800; }
-.c-pink { background: #ff9ec4; color: #2b0614; }
+.label { display: block; position: relative; overflow: hidden; border-radius: 4px; background: #f2f1ed; box-shadow: 0 0 0 3px rgb(0 0 0 / 0.2); }
+.art { display: block; aspect-ratio: 200 / 140; overflow: hidden; background: var(--c); }
+.art svg { display: block; width: 100%; height: 100%; }
+/* Room for two lines on every label keeps the rail level */
+.plate { display: grid; align-content: center; min-height: calc(2.2em + 18px); padding: 8px 12px; font-size: clamp(1.05rem, 1.5vw, 1.25rem); font-weight: 850; font-stretch: 118%; line-height: 1.1; letter-spacing: -0.01em; }
+/* A scan bar that rolls down the label on hover */
+.label::after { content: ''; position: absolute; inset: -40% 0 auto; height: 40%; pointer-events: none; opacity: 0; background: linear-gradient(transparent, rgb(255 255 255 / 0.5)); }
 
-.bar { display: flex; align-items: center; justify-content: space-between; height: var(--bar); padding-inline: var(--edge); font-weight: 600; }
-.bar a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
-.bar a:hover { text-decoration: underline; }
+.pins { display: block; height: 26px; margin-inline: 13%; background: repeating-linear-gradient(90deg, transparent 0 5px, #e2bb4e 5px 13px, transparent 13px 16px) 0 0 / 100% 18px no-repeat, #1f5b46; }
 
-.stage { height: calc(100dvh - var(--bar)); min-height: 420px; background: #fff; }
+@media (hover: hover) {
+  .bay:hover .cart[href] { transform: translateY(4px); }
+  .bay:hover .cart[href] .label::after { animation: roll 620ms 90ms ease-out; }
+  .bay:hover .a-turn { transform: rotate(150deg); }
+  .bay:hover .a-spin { animation: spin 3s linear infinite; }
+  .bay:hover .a-rain { animation: rain 700ms linear infinite; }
+  .bay:hover .a-left { transform: translateX(-40px); }
+  .bay:hover .a-right { transform: translateX(40px); }
+  .bay:hover .a-sway { animation: sway 900ms ease-in-out infinite alternate; }
+  .bay:hover .a-shake { animation: shake 260ms ease-in-out 3; }
+  .bay:hover .a-draw { animation: draw 1.4s var(--ease); }
+}
+.cart[href]:focus-visible { transform: translateY(4px); outline-offset: 2px; }
+/* Pressing pushes it into the slot */
+.bay .cart[href]:active { transform: translateY(62px); transition-duration: 90ms; }
+
+.a-turn, .a-left, .a-right { transition: transform 620ms var(--ease); }
+.a-draw { stroke-dasharray: 100; }
+@keyframes roll { 0% { opacity: 1; transform: none; } 100% { opacity: 1; transform: translateY(420%); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes rain { to { transform: translate(-20px, 55px); } }
+@keyframes sway { from { transform: skewX(-4deg); } to { transform: skewX(5deg); } }
+@keyframes shake { 25% { transform: translate(-3px, -2px); } 75% { transform: translate(3px, 1px); } }
+@keyframes draw { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+
+/* Flip-dot dissolve from the shelf into the tray */
+/* It lives inside the tray and hangs out of the top, so there is no edge between the two. */
+.dissolve { position: absolute; left: 0; top: -288px; width: 100%; touch-action: pan-y; }
+.wrap:has(+ .tray) .shelf { padding-bottom: 8px; }
+
+/* Loose parts. The clip leaves room above so parts can slide in over the dissolve. */
+.tray { position: relative; margin-top: 288px; height: clamp(440px, 62vh, 620px); clip-path: inset(-420px 0 0); background: var(--raised); }
+.tray::before { content: ''; position: absolute; inset: 0; background: linear-gradient(var(--line) 1px, transparent 1px) 0 -1px / 100% 96px, linear-gradient(90deg, var(--line) 1px, transparent 1px) -1px 0 / 96px 100%; mask-image: linear-gradient(transparent, #000 60%); }
+.tray-text { position: relative; padding: 64px max(var(--edge), calc((100% - 1320px) / 2 + var(--edge))); }
+.tray h2 { font-size: clamp(1.75rem, 4vw, 3rem); font-weight: 850; font-stretch: 118%; line-height: 1; letter-spacing: -0.02em; }
+.tray p { margin-top: 10px; color: var(--muted); }
+.part { position: absolute; left: 0; top: 0; width: clamp(96px, 11vw, 148px); aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: none; cursor: grab; touch-action: none; user-select: none; }
+.part { transition: opacity 200ms; }
+.part:active { cursor: grabbing; }
+.part svg { display: block; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.part .g { fill: var(--c); }
+.part .k { fill: #17171a; }
+.part[data-part='spring'] .k { fill: var(--c); }
+.part .h { fill: none; stroke: #17171a; stroke-width: 1.3; }
+
+/* Game page */
+.bar { display: flex; align-items: center; height: 56px; }
+.bar a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: none; }
+.bar a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.stage { position: relative; z-index: 6; height: calc(100dvh - 56px); min-height: 420px; background: #fff; }
 .stage iframe { display: block; width: 100%; height: 100%; border: 0; }
-.stage-react { height: 100%; overflow: auto; }
+.stage-react { height: 100%; overflow: auto; color: #17171a; }
+.stage-empty { display: grid; place-content: center; height: 100%; padding: 24px; text-align: center; color: #edece8; background: repeating-linear-gradient(transparent 0 3px, rgb(255 255 255 / 0.05) 3px 5px), #08080a; }
+.stage-empty p { max-width: 36ch; font-size: 1.25rem; }
+.stage-empty strong { display: block; }
+.about { display: grid; grid-template-columns: minmax(0, 240px) minmax(0, 1fr); gap: 32px; align-items: center; padding-block: 24px 64px; }
+.about h1 { font-size: clamp(2rem, 5vw, 3.75rem); font-weight: 850; font-stretch: 118%; line-height: 1; letter-spacing: -0.02em; }
+.about h1 + p { margin-top: 14px; font-size: 1.125rem; color: var(--muted); max-width: 48ch; }
+.next { font-size: 1.5rem; font-weight: 750; }
 
-.about { padding-top: 40px; }
-.about h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: 1; letter-spacing: -0.02em; }
-.about > p { margin-block: 12px 40px; color: var(--muted); max-width: 60ch; }
+@view-transition { navigation: auto; }
 
-@media (prefers-reduced-motion: reduce) { .tile { transition: none; } }
+@media (max-width: 620px) {
+  .shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .shelf p { font-size: 0.9375rem; line-height: 1.4; }
+  .plate { padding: 7px 9px; font-size: 0.9375rem; font-stretch: 105%; }
+  .shell { padding: 30px 8% 24px; }
+  .shell::before { inset: 8px 11% auto; height: 12px; }
+  .shell::after { bottom: 7px; }
+  .about { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .about .bay { max-width: 220px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  @view-transition { navigation: none; }
+}

@@ -1,5 +1,5 @@
 {
-  "name": "odd-drawer",
+  "name": "ronsole",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,7 @@
   },
   "dependencies": {
     "@astrojs/react": "^7.1.11",
-    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource-variable/archivo": "^5.3.1",
     "astro": "^7.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

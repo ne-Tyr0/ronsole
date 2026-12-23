@@ -1,17 +1,22 @@
 ---
 import Base from '../layouts/Base.astro';
-import ToyTile from '../components/ToyTile.astro';
+import FlipBoard from '../components/FlipBoard.astro';
+import Lights from '../components/Lights.astro';
+import PartsTray from '../components/PartsTray.astro';
+import Shelf from '../components/Shelf.astro';
 import { toys } from '../lib/toys.js';
 import { site } from '../site.js';
 ---
 <Base>
-  <main id="main" class="wrap">
-    <header class="masthead">
-      <h1>{site.name}</h1>
+  <header>
+    <FlipBoard text={site.name} highlight={site.highlight} />
+    <div class="wrap intro">
       <p>{site.tagline}</p>
-    </header>
-    <ul class="grid">
-      {toys.map((toy) => <li><ToyTile toy={toy} /></li>)}
-    </ul>
+      <Lights />
+    </div>
+  </header>
+  <main id="main">
+    <div class="wrap"><Shelf toys={toys} /></div>
+    <PartsTray />
   </main>
 </Base>
