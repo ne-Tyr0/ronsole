@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="/games/thwip/">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/DepartureMono-Regular.woff2">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>THWIP</title>
+<style>
+  /* ---- design tokens ---------------------------------------------------
+   * One meaning per colour. The old palette used yellow for anchors, launch
+   * pads, gold medals AND the generic UI accent, which meant "yellow" told
+   * you nothing. Medal colours are now reserved for medals; --live is the
+   * interactive/hover colour; --warn is danger and nothing else. */
+  :root {
+    --ink:    #e9edff;
+    --dim:    rgba(233, 237, 255, 0.80);
+    --faint:  rgba(233, 237, 255, 0.60);
+    --hair:   rgba(233, 237, 255, 0.20);
+
+    --gold:   #ffd166;
+    --silver: #c9d4e8;
+    --bronze: #d08c56;
+    --ace:    #b892ff;
+
+    --live:   #17c3b2;   /* interactive: hover, focus, "you are here" */
+    --warn:   #ff5470;   /* danger, deaths, personal bests */
+    --ok:     #06d6a0;   /* cleared, summit, goal */
+
+    --bg:     #06070f;
+    --panel:  rgba(10, 12, 24, 0.82);
+    --panel2: rgba(23, 26, 48, 0.92);
+
+    /* Type scale. Departure Mono is drawn on an 11px grid and is only crisp at
+     * whole multiples of 11 DEVICE pixels, so these are rewritten by
+     * typeScale() in js/main.js for whatever scaling the display uses. The old
+     * scale (10/12/14/18/26) was not on the grid at any setting. */
+    --t-micro: 11px; --t-small: 11px; --t-body: 11px;
+    --t-lead: 22px;  --t-head: 33px;  --t-display: 44px; --t-mark: 110px;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    /* Specified face: Departure Mono (SIL OFL). Falls back to the system
+     * monospace, so the layout is identical with or without it installed.
+     * skin.js overrides --font when assets/manifest.js names a typeface. */
+    font-family: var(--font, "Departure Mono", "Silkscreen", ui-monospace,
+                  SFMono-Regular, Menlo, Consolas, monospace);
+    /* every number in this UI is either a clock or a count, and a clock that
+     * changes width as its digits change is unreadable at a glance */
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+  #game { display: block; width: 100vw; height: 100vh; cursor: none; }
+  #game.uiMode { cursor: default; }
+  ::selection { background: var(--live); color: var(--bg); }
+  button, input { -webkit-tap-highlight-color: transparent; }
+  :focus-visible { outline: 2px solid var(--live); outline-offset: 3px; }
+
+  /* The game is always running behind these, so a screen is a scrim and not a
+   * page: dark where the words are, clear where they are not. No blur. It
+   * hides the one good thing on the screen, and on a weak machine a full-window
+   * backdrop filter costs more than drawing the game does. */
+  .screen {
+    position: fixed; inset: 0; display: none;
+    align-items: center; justify-content: center;
+    background: rgba(6, 7, 15, 0.90);
+  }
+  #pause, #title:has(> #modePanel:not([style*="none"])) {
+    justify-content: flex-start;
+    background: linear-gradient(90deg, rgba(6,7,15,0.95) 0%, rgba(6,7,15,0.88) 30%, rgba(6,7,15,0.34) 58%, rgba(6,7,15,0.10) 100%);
+  }
+  .screen.on { display: flex; }
+  .panel { width: min(920px, 94vw); max-height: 94vh; overflow: auto; padding: 26px 30px; }
+  .panel::-webkit-scrollbar { width: 8px; }
+  .panel::-webkit-scrollbar-thumb { background: var(--hair); }
+
+  /* ---- the menu ---------------------------------------------------------
+   * A column of big words down the left, because this is a game and not a
+   * pricing page. What a mode does is said once, underneath, for the one you
+   * are pointing at. */
+  .panel.menu { width: min(600px, 94vw); padding: 0 24px 0 clamp(24px, 6vw, 96px); }
+  h1 {
+    margin: 0 0 clamp(20px, 5vh, 48px); font-size: var(--t-mark); font-weight: 400;
+    letter-spacing: 0.02em; line-height: 0.8;
+    text-shadow: 5px 5px 0 var(--warn);
+  }
+  h2 { font-weight: 400; }
+  .modes { display: flex; flex-direction: column; }
+  .item, .card.mode {
+    display: flex; flex-direction: row; align-items: baseline; gap: 14px; width: 100%;
+    background: none; border: 0; color: var(--ink); font: inherit; text-align: left;
+    padding: 9px 14px 9px 0; cursor: pointer; position: relative;
+    transition: padding-left .12s cubic-bezier(.2,.9,.3,1), background .12s;
+  }
+  .item:hover, .item:focus-visible, .card.mode:hover, .card.mode:focus-visible {
+    background: var(--ink); color: var(--bg); padding-left: 14px; outline: none; transform: none;
+  }
+  .needs { display: none; margin: 0 0 22px; color: var(--gold); font-size: var(--t-small); line-height: 1.6; }
+  @media (hover: none) and (pointer: coarse) { .needs { display: block; } }
+  .card.mode .t { font-size: var(--t-head); line-height: 1; margin: 0; flex: 1; letter-spacing: 0; }
+  .card.mode .prog { font-size: var(--t-small); white-space: nowrap; }
+  .card.mode .sub, .card.mode .d, .card.mode .facts, .card.mode .track { display: none; }
+  .item { font-size: var(--t-lead); padding-top: 7px; padding-bottom: 7px; }
+  .item span { font-size: var(--t-small); margin-left: auto; opacity: 0.75; }
+  .menugap { height: 14px; }
+  .about { min-height: 9.5em; margin-top: 22px; font-size: var(--t-small); line-height: 1.6; color: var(--dim); max-width: 46ch; }
+  .about b { color: var(--ink); font-weight: 400; }
+  .about .facts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .fact { border: 1px solid var(--hair); padding: 2px 7px; white-space: nowrap; }
+  @media (max-height: 640px) { .about { display: none; } h1 { margin-bottom: 14px; } }
+
+  /* ---- level grid ------------------------------------------------------
+   * Sized so a five-map unlock block lands as one row of five rather than
+   * wrapping to 4 + 1, which reads as a mistake. auto-fit (not auto-fill)
+   * so the three-map modes stretch to fill instead of leaving dead tracks. */
+  #levelPanel { width: min(1240px, 96vw); }
+  .levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 44vw), 1fr)); gap: 10px; }
+  .card {
+    background: rgba(12, 15, 30, 0.90); border: 1px solid var(--hair);
+    padding: 10px 12px; cursor: pointer; text-align: left;
+    color: inherit; font: inherit; display: flex; flex-direction: column; gap: 6px;
+    transition: transform .1s cubic-bezier(.2,.9,.3,1), border-color .1s, background .1s;
+  }
+  .card:hover, .card:focus-visible {
+    border-color: var(--ink); transform: translateY(-3px); background: #1a2140; outline: none;
+  }
+  .card:active { transform: translateY(0); }
+  .mini { width: 100%; height: auto; display: block; image-rendering: pixelated; }
+  .card .top { display: flex; justify-content: space-between; align-items: center; }
+  .card .n { font-size: var(--t-micro); color: var(--faint); }
+  .card .t { font-size: var(--t-small); }
+  .card .b {
+    font-size: var(--t-micro); color: var(--dim);
+    display: flex; justify-content: space-between; gap: 6px;
+    margin-top: auto;
+  }
+  .card .b b { color: var(--ink); font-weight: 400; }
+  .card .b .goal { color: var(--faint); }
+  /* the unassisted best takes a row of its own rather than squeezing in as a
+     third column next to BEST and the target time */
+  .card .b { flex-wrap: wrap; }
+  .card .b .clean { flex-basis: 100%; color: var(--gold); letter-spacing: 0.08em; }
+
+  /* medal as a chip, so it reads as a badge and not as more text */
+  .chip { font-size: var(--t-micro); padding: 1px 6px; border: 1px solid currentColor; }
+  .chip.ace { color: var(--bg); background: var(--ace); border-color: var(--ace); }
+  .chip.gold { color: var(--gold); }
+  .chip.silver { color: var(--silver); }
+  .chip.bronze { color: var(--bronze); }
+  .chip.none { color: var(--faint); border-color: var(--hair); }
+  .chip.ok { color: var(--ok); }
+  .grade { font-size: var(--t-lead); }
+
+  /* Locked maps stay visible so the shape of the campaign is legible, but
+   * they carry almost no weight and no per-card lock text — the block header
+   * states the rule once instead of repeating it five times. */
+  .card.locked { opacity: 0.42; cursor: not-allowed; }
+  .card.locked:hover { border-color: var(--hair); transform: none; background: rgba(12,15,30,0.9); }
+
+  /* ---- block headers ---------------------------------------------------- */
+  .block { margin: 16px 0 8px; display: flex; align-items: baseline; gap: 12px; }
+  .block:first-of-type { margin-top: 4px; }
+  .block .bt { font-size: var(--t-small); letter-spacing: 0.02em; color: var(--dim); }
+  .block .rule { flex: 1; height: 1px; background: var(--hair); }
+  .block .bs { font-size: var(--t-micro); letter-spacing: 0.02em; color: var(--faint); }
+  .block.locked .bt { color: var(--faint); }
+  .block .bs.need { color: var(--live); }
+
+  /* ---- top bar ---------------------------------------------------------- */
+  .bar { display: flex; align-items: baseline; gap: 14px; margin: 2px 0 6px; }
+  .bar h2 { margin: 0; font-size: var(--t-head); letter-spacing: 0.02em; }
+  .bar .sub { font-size: var(--t-micro); color: var(--faint); letter-spacing: 0.02em; }
+  .bar .spacer { flex: 1; }
+  .bar .tally { font-size: var(--t-small); color: var(--dim); letter-spacing: 0.02em; }
+  .back {
+    background: none; border: 0; color: var(--faint); font: inherit;
+    font-size: var(--t-micro); cursor: pointer; padding: 2px 0 10px; letter-spacing: 0.02em;
+  }
+  .back:hover { color: var(--live); }
+  kbd { font: inherit; }
+
+  /* ---- key legend ------------------------------------------------------- */
+  .keys {
+    margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--hair);
+    display: flex; flex-wrap: wrap; gap: 7px 18px;
+    font-size: var(--t-micro); color: var(--faint); letter-spacing: 0.08em;
+  }
+  .keys b {
+    color: var(--dim); background: rgba(255,255,255,0.06);
+    border: 1px solid var(--hair); padding: 2px 6px; font-weight: 400; margin-right: 3px;
+  }
+
+  /* ---- pause ------------------------------------------------------------ */
+  #pause .panel h2 { margin: 0; font-size: var(--t-display); line-height: 1; }
+  #pause .item { border: 0; letter-spacing: 0; }
+  #pause .item.btn { font-size: var(--t-lead); padding: 10px 14px; margin-bottom: 4px; }
+  #pause .item.btn span { opacity: 1; }
+  #pause .sub { margin: 12px 0 28px; font-size: var(--t-small); color: var(--dim); }
+
+  /* ---- results ---------------------------------------------------------- */
+  #results { background: rgba(6, 7, 15, 0.42); }
+  #results .panel {
+    position: relative; width: min(560px, 94vw); padding: 26px 32px 28px;
+    background: rgba(8, 10, 22, 0.95); border: 1px solid var(--hair); overflow: visible;
+  }
+  #results .panel.in { animation: card .34s cubic-bezier(.16,1,.3,1) both; }
+  @keyframes card { from { transform: translateY(36px); opacity: 0.2; } }
+  #results h2 { font-size: var(--t-lead); margin: 0; color: var(--dim); }
+  .bigtime { font-size: var(--t-clock, 66px); margin: 14px 0 6px; line-height: 1; }
+  .pb { color: var(--gold); font-size: var(--t-small); min-height: 1.5em; }
+  .delta { font-size: var(--t-small); color: var(--dim); min-height: 1.5em; margin-top: 10px; }
+  .delta b { color: var(--ink); font-weight: 400; }
+  /* the verdict, slammed on at an angle once the clock stops counting */
+  .stamp {
+    position: absolute; right: -14px; top: -26px; font-size: var(--t-display); line-height: 1;
+    padding: 10px 16px 8px; border: 4px solid currentColor; background: #080a16;
+    transform: rotate(6deg) scale(2.4); opacity: 0;
+  }
+  .stamp.hit { animation: stamp .22s cubic-bezier(.3,1.5,.5,1) forwards; }
+  @keyframes stamp { to { transform: rotate(6deg) scale(1); opacity: 1; } }
+  .rows { margin: 18px 0 22px; font-size: var(--t-small); }
+  .row { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid var(--hair); }
+  .row span:last-child { color: var(--ink); }
+  .row span:first-child { color: var(--dim); }
+  .row i { font-style: normal; color: var(--ok); }
+  #results .btns { justify-content: flex-start; }
+
+  /* ---- par bar ----------------------------------------------------------
+   * The medal thresholds laid out in space instead of spelled out in text.
+   * Used on the results screen; the canvas HUD draws the same thing live. */
+  .par { margin: 16px 0 4px; }
+  .par .track { position: relative; height: 10px; background: rgba(255,255,255,0.07); }
+  .par .seg { position: absolute; top: 0; bottom: 0; }
+  .par .seg.g { background: rgba(255,209,102,0.55); }
+  .par .seg.s { background: rgba(201,212,232,0.38); }
+  .par .seg.b { background: rgba(208,140,86,0.36); }
+  .par .ace { position: absolute; top: -5px; bottom: -5px; width: 3px; background: var(--ace); }
+  .par .you { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); }
+
+  .btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .btn {
+    background: rgba(233,237,255,0.05); border: 1px solid var(--hair);
+    color: var(--dim); font: inherit; font-size: var(--t-small);
+    padding: 12px 18px; cursor: pointer; letter-spacing: 0.02em;
+    transition: border-color .12s, color .12s, background .12s;
+  }
+  .btn:hover { border-color: var(--live); color: var(--ink); background: rgba(23,195,178,0.08); }
+  .btn.primary { background: var(--ok); border-color: var(--ok); color: #04140f; }
+  .btn.primary:hover { background: #3cf0c0; border-color: #3cf0c0; color: #04140f; }
+  .btn.primary kbd { color: rgba(4,20,15,0.7); }
+  .btn kbd { color: var(--faint); font: inherit; margin-left: 7px; }
+  .hint { margin-top: 16px; font-size: var(--t-small); color: var(--faint); line-height: 1.6; }
+
+  /* ---- settings ---------------------------------------------------------
+   * Two columns of rows: label + explanation on the left, the control on the
+   * right. Every option carries a one-line reason, because "shadows: medium"
+   * with no context makes people guess. */
+  #setPanel { width: min(860px, 96vw); height: 90vh; }
+  .tabs { display: flex; gap: 4px; flex-wrap: wrap; margin: 6px 0 14px; border-bottom: 1px solid var(--hair); }
+  .tab { background: none; border: 0; color: var(--dim); font: inherit; font-size: var(--t-lead); padding: 8px 14px 10px; cursor: pointer; }
+  .tab:hover { color: var(--ink); }
+  .tab.on { background: var(--ink); color: var(--bg); }
+  .slide { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+  .slide output { width: 3ch; text-align: right; font-size: var(--t-small); }
+  .exp { font-size: var(--t-micro); color: var(--faint); line-height: 1.6; }
+  .slide.dial { margin: 14px 0 0; } .slide.dial input { flex: 1; }
+  input[type=range] { appearance: none; -webkit-appearance: none; width: 240px; height: 28px; background: none; cursor: pointer; margin: 0; }
+  input[type=range]::-webkit-slider-runnable-track { height: 10px; background: linear-gradient(90deg, var(--live) var(--v, 0%), rgba(233,237,255,0.18) var(--v, 0%)); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 26px; margin-top: -8px; background: var(--ink); border: 0; }
+  input[type=range]::-moz-range-track { height: 10px; background: rgba(233,237,255,0.18); }
+  input[type=range]::-moz-range-progress { height: 10px; background: var(--live); }
+  input[type=range]::-moz-range-thumb { width: 12px; height: 26px; background: var(--ink); border: 0; border-radius: 0; }
+  .band { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pads { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; }
+  .pad { display: flex; align-items: center; border: 1px solid var(--hair); background: rgba(12,15,30,0.9); }
+  .pad.dub { border-color: var(--gold); } .pad.live { border-color: var(--warn); background: rgba(255,84,112,0.18); }
+  .padhit, .padrec { background: none; border: 0; color: var(--ink); font: inherit; font-size: var(--t-small); cursor: pointer; padding: 10px; }
+  .padhit { flex: 1; text-align: left; min-width: 0; }
+  .padhit:hover, .padrec:hover { background: var(--ink); color: var(--bg); }
+  .padhit:active { background: var(--live); }
+  .padrec { color: var(--warn); } .padnote { font-size: var(--t-micro); color: var(--gold); white-space: nowrap; }
+  .presets { display: flex; gap: 7px; margin: 4px 0 18px; flex-wrap: wrap; }
+  .preset {
+    background: none; border: 1px solid var(--hair); color: var(--dim);
+    font: inherit; font-size: var(--t-micro); letter-spacing: 0.02em;
+    padding: 8px 14px; cursor: pointer;
+  }
+  .preset:hover { border-color: var(--live); color: var(--ink); }
+  .preset.on { border-color: var(--live); color: var(--live); }
+
+  .sgroup {
+    font-size: var(--t-micro); letter-spacing: 0.02em; color: var(--faint);
+    margin: 22px 0 6px; padding-bottom: 6px; border-bottom: 1px solid var(--hair);
+  }
+  .srow { display: flex; align-items: flex-start; gap: 16px; padding: 11px 0; }
+  .srow .txt { flex: 1; min-width: 0; }
+  .srow .lab { font-size: var(--t-small); letter-spacing: 0.02em; }
+  .srow .exp { font-size: var(--t-micro); color: var(--faint); line-height: 1.6; margin-top: 4px; }
+  .srow .ctl { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; flex-shrink: 0; }
+  .opt {
+    background: none; border: 1px solid var(--hair); color: var(--dim);
+    font: inherit; font-size: var(--t-micro); padding: 8px 11px; cursor: pointer;
+    letter-spacing: 0.08em; min-width: 42px;
+  }
+  .opt:hover { border-color: var(--live); color: var(--ink); }
+  .opt.on { border-color: var(--ink); color: var(--bg); background: var(--ink); }
+  /* a non-host sees the host's choices but cannot move them */
+  .opt.ro { cursor: default; opacity: 0.75; }
+  .opt.ro:hover { border-color: var(--hair); color: var(--dim); }
+  .opt.ro.on:hover { border-color: var(--ink); color: var(--bg); }
+
+  /* ---- multiplayer ------------------------------------------------------
+   * Same furniture as the rest of the UI. The only new idea is the address
+   * block, which has one job: be readable from the other side of a sofa. */
+  #netFront, #netJoin { width: min(720px, 94vw); }
+  #netLobby { width: min(920px, 94vw); }
+  .preset.live { border-color: rgba(23,195,178,0.45); color: var(--live); }
+  .preset.live:hover { background: rgba(23,195,178,0.10); }
+
+  .hostbox { margin-top: 6px; }
+  .netnote {
+    font-size: var(--t-small); color: var(--dim); line-height: 1.7;
+    margin: 10px 0; max-width: 62ch;
+  }
+  .netnote b { color: var(--ink); font-weight: 400; }
+  .cmd {
+    font: inherit; font-size: var(--t-small); color: var(--live);
+    background: rgba(23,195,178,0.06); border-left: 2px solid var(--live);
+    padding: 10px 14px; margin: 12px 0; white-space: pre; overflow-x: auto;
+  }
+  .addr {
+    display: flex; align-items: baseline; gap: 14px;
+    padding: 10px 0; border-bottom: 1px solid var(--hair);
+  }
+  .addr .lab { font-size: var(--t-micro); color: var(--faint); letter-spacing: 0.02em; width: 74px; }
+  .addr b { font-size: var(--t-head); letter-spacing: 0.02em; font-weight: 400; color: var(--live); }
+  .err { color: var(--warn); font-size: var(--t-small); min-height: 18px; margin-top: 12px; letter-spacing: 0.06em; }
+
+  .namebox, .joinbox {
+    background: rgba(255,255,255,0.05); border: 1px solid var(--hair);
+    color: var(--ink); font: inherit; padding: 6px 10px; letter-spacing: 0.02em;
+    text-transform: uppercase; outline: none;
+  }
+  .namebox { font-size: var(--t-small); width: 130px; }
+  .namebox:focus, .joinbox:focus { border-color: var(--live); }
+  .joinrow { display: flex; gap: 8px; margin: 14px 0 4px; }
+  .joinbox { flex: 1; font-size: var(--t-lead); padding: 12px 14px; }
+
+  .lobbygrid { display: grid; grid-template-columns: 260px 1fr; gap: 26px; }
+  @media (max-width: 720px) { .lobbygrid { grid-template-columns: 1fr; } }
+  .ctl.wrap { justify-content: flex-start; }
+  #lobbyRules, #lobbyModes, #lobbyLevels, #lobbyRounds {
+    display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-start;
+  }
+  .prow {
+    display: flex; align-items: center; gap: 9px; padding: 9px 0;
+    border-bottom: 1px solid var(--hair); font-size: var(--t-small);
+  }
+  .prow.empty { opacity: 0.35; }
+  .prow .dot { width: 9px; height: 9px; background: var(--hair); flex-shrink: 0; }
+  /* one colour per slot, matching the figures on the canvas */
+  .prow .dot.s0 { background: #17c3b2; } .prow .dot.s1 { background: #ff9f45; }
+  .prow .dot.s2 { background: #b892ff; } .prow .dot.s3 { background: #8fd3ff; }
+  .prow .dot.s4 { background: #ffd166; } .prow .dot.s5 { background: #ff5470; }
+  .prow .dot.s6 { background: #06d6a0; } .prow .dot.s7 { background: #c9d4e8; }
+  .prow .pn { flex: 1; letter-spacing: 0.02em; }
+  .prow .tag {
+    font-size: var(--t-micro); letter-spacing: 0.02em; color: var(--faint);
+    border: 1px solid var(--hair); padding: 2px 5px;
+  }
+  .prow .tag.you { color: var(--live); border-color: rgba(23,195,178,0.4); }
+
+  /* ---- match results ---------------------------------------------------- */
+  #matchResults .panel { width: min(760px, 94vw); text-align: center; }
+  #matchResults h2 { font-size: var(--t-lead); letter-spacing: 0.02em; margin: 0; color: var(--dim); }
+  .mrsub { font-size: var(--t-micro); color: var(--faint); letter-spacing: 0.02em; margin: 8px 0 22px; }
+  .teamclock { font-size: var(--t-clock, 66px); line-height: 1; color: var(--ok); letter-spacing: 0.02em; }
+  .teamlabel { font-size: var(--t-micro); letter-spacing: 0.02em; color: var(--dim); margin: 8px 0 22px; }
+  .mtable { width: 100%; border-collapse: collapse; font-size: var(--t-small); }
+  .mtable th {
+    font-weight: 400; font-size: var(--t-micro); letter-spacing: 0.02em;
+    color: var(--faint); text-align: right; padding: 0 8px 9px;
+    border-bottom: 1px solid var(--hair);
+  }
+  .mtable th:nth-child(-n+2) { text-align: left; }
+  .mtable td { padding: 10px 8px; text-align: right; border-bottom: 1px solid var(--hair); color: var(--dim); }
+  .mtable td:nth-child(-n+2) { text-align: left; color: var(--ink); letter-spacing: 0.08em; }
+  .mtable tr.me td { color: var(--live); }
+  .mtable tr.me td:nth-child(-n+2) { color: var(--live); }
+  .mtable .place { color: var(--faint); }
+  .mtable .place.first { color: var(--gold); }
+  .mtable .total { color: var(--ink); }
+  .mtable tr.me .total { color: var(--live); }
+  .mtable .dnf { color: var(--warn); }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01s !important; transition-duration: .01s !important; }
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="title" class="screen on">
+  <div class="panel menu" id="modePanel">
+    <h1>THWIP</h1>
+    <p class="needs">Needs a keyboard and a mouse. Try it on a computer.</p>
+    <div class="modes" id="modeList"></div>
+    <div class="menugap"></div>
+    <button class="item" id="btnSettings">SETTINGS<span>O</span></button>
+    <div class="about" id="modeAbout"></div>
+  </div>
+
+  <div class="panel" id="levelPanel" style="display:none">
+    <button class="back" id="btnBack">BACK<kbd> ESC</kbd></button>
+    <div class="bar">
+      <h2 id="modeTitle">MODE</h2>
+      <span class="sub" id="modeSub"></span>
+      <span class="spacer"></span>
+      <span class="tally" id="modeTally"></span>
+    </div>
+    <div id="levelList"></div>
+    <div class="keys" id="modeKeys"></div>
+    <div class="hint" id="modeHint"></div>
+  </div>
+
+  <div class="panel" id="setPanel" style="display:none">
+    <button class="back" id="btnSetBack">BACK<kbd> ESC</kbd></button>
+    <div class="bar">
+      <h2>SETTINGS</h2>
+      <span class="sub" id="setPreset"></span>
+      <span class="spacer"></span>
+      <span class="tally" id="setPerf"></span>
+    </div>
+    <div class="tabs" id="setTabs" role="tablist"></div>
+    <div class="presets" id="presetRow"></div>
+    <div id="setList"></div>
+  </div>
+
+  <!-- ---- multiplayer: front door ------------------------------------- -->
+  <div class="panel" id="netFront" style="display:none">
+    <button class="back" id="btnNetBack">BACK<kbd> ESC</kbd></button>
+    <div class="bar">
+      <h2>MULTIPLAYER</h2>
+      <span class="sub">SAME NETWORK · LOCKSTEP</span>
+      <span class="spacer"></span>
+      <span class="tally">NAME <input id="netName" class="namebox" maxlength="12" spellcheck="false"></span>
+    </div>
+    <div id="netHostBox" class="hostbox"></div>
+    <div class="err" id="netErr"></div>
+    <div class="btns" style="justify-content:flex-start;margin-top:18px">
+      <button class="btn primary" id="btnHost">HOST GAME</button>
+      <button class="btn" id="btnJoinOpen">JOIN GAME</button>
+    </div>
+    <div class="hint">Everybody has to be on the same network. If one connection is
+      slow, the whole room waits for it.</div>
+  </div>
+
+  <!-- ---- multiplayer: join ------------------------------------------- -->
+  <div class="panel" id="netJoin" style="display:none">
+    <button class="back" id="btnJoinBack">BACK</button>
+    <div class="bar"><h2>JOIN A GAME</h2></div>
+    <div class="joinrow">
+      <input id="joinAddr" class="joinbox" placeholder="CODE OR 192.168.1.24:8787"
+             spellcheck="false" autocomplete="off">
+      <button class="btn primary" id="btnJoinGo">CONNECT</button>
+    </div>
+    <div class="netnote" id="joinPreview"></div>
+    <div class="hint">Ask the host for their code or their address. Either works, and
+      the lobby shows both.</div>
+  </div>
+
+  <!-- ---- multiplayer: lobby ------------------------------------------ -->
+  <div class="panel" id="netLobby" style="display:none">
+    <button class="back" id="btnLobbyLeave">LEAVE</button>
+    <div class="bar">
+      <h2>LOBBY</h2>
+      <span class="spacer"></span>
+      <span class="tally" id="lobbyAddr"></span>
+    </div>
+    <div class="lobbygrid">
+      <div>
+        <div class="sgroup">PLAYERS</div>
+        <div id="lobbyPlayers"></div>
+      </div>
+      <div>
+        <div class="sgroup">MODE</div>
+        <div class="ctl" id="lobbyRules"></div>
+        <div class="netnote" id="lobbyRulesBlurb"></div>
+
+        <div class="sgroup">RULES</div>
+        <div class="ctl" id="lobbyModes"></div>
+
+        <div class="sgroup">MAP</div>
+        <div class="ctl wrap" id="lobbyLevels"></div>
+
+        <div id="lobbyRoundRow">
+          <div class="sgroup">ROUNDS</div>
+          <div class="ctl" id="lobbyRounds"></div>
+        </div>
+      </div>
+    </div>
+    <div class="btns" style="justify-content:flex-start;margin-top:20px">
+      <button class="btn primary" id="btnLobbyStart">START MATCH</button>
+    </div>
+    <div class="hint" id="lobbyHint"></div>
+  </div>
+</div>
+
+<div id="pause" class="screen">
+  <div class="panel menu">
+    <h2 id="pauseMap">PAUSED</h2>
+    <div class="sub" id="pauseSub"></div>
+    <button class="item btn primary" id="btnResume">RESUME<span>ESC</span></button>
+    <button class="item" id="btnPauseRetry">RESTART<span>R</span></button>
+    <button class="item" id="btnPauseSet">SETTINGS<span>O</span></button>
+    <button class="item" id="btnPauseQuit">QUIT</button>
+  </div>
+</div>
+
+<div id="results" class="screen">
+  <div class="panel">
+    <h2 id="resTitle">LEVEL CLEAR</h2>
+    <div class="bigtime" id="resTime">00:00.00</div>
+    <div class="pb" id="resPb"></div>
+    <div class="par" id="resPar"></div>
+    <div class="delta" id="resDelta"></div>
+    <div class="stamp" id="resStamp"></div>
+    <div class="rows" id="resRows"></div>
+    <div class="btns">
+      <button class="btn primary" id="btnNext">NEXT MAP<kbd>ENTER</kbd></button>
+      <button class="btn" id="btnRetry">RETRY<kbd>R</kbd></button>
+      <button class="btn" id="btnMenu">MAPS<kbd>ESC</kbd></button>
+    </div>
+  </div>
+</div>
+
+<div id="matchResults" class="screen">
+  <div class="panel">
+    <h2 id="mrTitle">FINAL STANDINGS</h2>
+    <div class="mrsub" id="mrSub"></div>
+    <div id="mrBody"></div>
+    <div class="btns" style="margin-top:22px">
+      <button class="btn primary" id="btnMatchLobby">BACK TO LOBBY</button>
+      <button class="btn" id="btnMatchQuit">QUIT TO MENU</button>
+    </div>
+  </div>
+</div>
+
+<!-- Deterministic sin/cos/atan2. Must load before anything that simulates:
+     see the header in js/trig.js for what Math.cos costs a lockstep game. -->
+<!-- Optional art layer. Both are safe to delete: without them the game draws
+     itself out of canvas primitives exactly as before. -->
+<!-- Match rules and the round runner. The rule sets register themselves, so
+     a new one is a file and a script tag; modes/match.js must come first. -->
+<!-- Local/LAN multiplayer. All three are safe to delete: without them the
+     title screen loses its MULTIPLAYER button and nothing else changes. -->
+<script src="thwip.js?c7697273"></script>
+</body>
+</html>

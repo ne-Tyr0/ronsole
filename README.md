@@ -30,6 +30,9 @@ And its label art, `label.svg`, with a `0 0 200 140` view box. Don't use ids ins
 classes on a group: `a-turn`, `a-spin`, `a-rain`, `a-left`, `a-right`, `a-sway`, `a-shake`, `a-draw`, `a-lit` (see `global.css`).
 Without a label the cartridge is plain plastic with its title.
 
+For gameplay on hover, add `preview.webm`: silent, a few seconds, 480 by 336 (the label's shape at twice its size), under 1 MB.
+It loops over the label while the pointer or keyboard focus is on the cartridge and is not downloaded before that.
+
 Images and sounds too big to inline go in `public/games/<slug>/`, referenced as `/games/<slug>/file.png`.
 
 ## Sample cartridges

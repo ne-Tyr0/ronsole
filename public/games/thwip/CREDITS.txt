@@ -1,0 +1,6 @@
+THWIP
+
+Typeface: Departure Mono, copyright 2022-2024 Helena Zhang,
+SIL Open Font License 1.1, https://scripts.sil.org/OFL
+
+Everything else, sound and music included, is made by the code.

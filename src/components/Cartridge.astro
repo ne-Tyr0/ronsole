@@ -7,10 +7,16 @@ const Tag = still ? 'div' : 'a';
   <Tag class="cart" href={still ? undefined : `${base}play/${toy.slug}`} style={`--c:${toy.color};view-transition-name:cart-${toy.slug}`}>
     <span class="shell">
       <span class="label">
-        <span class="art" aria-hidden="true" set:html={toy.label ?? ''} />
+        <span class="art" aria-hidden="true">
+          <Fragment set:html={toy.label ?? ''} />
+          {toy.preview && !still && <video src={toy.preview} muted loop playsinline disablepictureinpicture preload="none" tabindex="-1"></video>}
+        </span>
         <Heading class="plate">{toy.title}</Heading>
       </span>
     </span>
     <span class="pins" aria-hidden="true"></span>
   </Tag>
 </div>
+<script>
+  import '../scripts/previews.js';
+</script>

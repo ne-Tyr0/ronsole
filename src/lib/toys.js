@@ -4,6 +4,7 @@ import { site } from '../site.js';
 const metas = import.meta.glob('../games/*/meta.json', { eager: true, import: 'default' });
 const pages = import.meta.glob('../games/*/index.html', { eager: true, query: '?raw', import: 'default' });
 const labels = import.meta.glob('../games/*/label.svg', { eager: true, query: '?raw', import: 'default' });
+const previews = import.meta.glob('../games/*/preview.webm', { eager: true, query: '?url', import: 'default' });
 const components = import.meta.glob('../games/*/Game.{jsx,tsx}');
 
 const slugOf = (path) => path.split('/').at(-2);
@@ -20,7 +21,7 @@ export const toys = Object.entries(metas)
     if (!/^#[0-9a-f]{6}$/i.test(meta.color)) fail('color must be a hex colour like "#3158ec"');
     if (html && isReact) fail('use index.html or Game.jsx, not both');
     if (!meta.sample && !html && !isReact) fail('add index.html or Game.jsx, or set "sample": true');
-    return { ...meta, slug, html, isReact, label: labels[`../games/${slug}/label.svg`] };
+    return { ...meta, slug, html, isReact, label: labels[`../games/${slug}/label.svg`], preview: previews[`../games/${slug}/preview.webm`] };
   })
   .filter((toy) => !toy.draft || import.meta.env.DEV)
   .filter((toy) => !toy.sample || site.showSamples)
