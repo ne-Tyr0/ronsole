@@ -1,9 +1,7 @@
 ---
+// The page a direct link opens. From the home page the same stage is opened in place, by src/scripts/play.js.
 import Base from '../../layouts/Base.astro';
-import Cartridge from '../../components/Cartridge.astro';
-import ReactToy from '../../components/ReactToy.jsx';
-import Shelf from '../../components/Shelf.astro';
-import { base } from '../../site.js';
+import Stage from '../../components/Stage.astro';
 import { toys } from '../../lib/toys.js';
 
 export function getStaticPaths() {
@@ -11,44 +9,24 @@ export function getStaticPaths() {
 }
 
 const { toy } = Astro.props;
-const here = toys.findIndex((other) => other.slug === toy.slug);
-const next = [...toys.slice(here + 1), ...toys.slice(0, here)].slice(0, 4);
 ---
 <Base title={toy.title} description={toy.blurb} image={toy.image}>
-  <nav class="bar wrap">
-    <a href={base}>← All games</a>
-  </nav>
   <main id="main">
-    <div class="stage">
-      {toy.html && <iframe src={`${base}embed/${toy.slug}.html`} title={toy.title} allow="fullscreen; autoplay; clipboard-write"></iframe>}
-      {/* A link such as /play/<slug>#something is for the game: pass the # part on to its frame. */}
-      {toy.html && (
-        <script is:inline>
-          {
-            const frame = document.currentScript.parentElement.querySelector('iframe');
-            const pass = () => location.hash.length > 1 && frame.contentWindow.location.replace(frame.src.split('#')[0] + location.hash);
-            if (location.hash.length > 1) frame.src += location.hash;
-            addEventListener('hashchange', pass);
-          }
-        </script>
-      )}
-      {toy.isReact && <div class="stage-react"><ReactToy slug={toy.slug} client:only="react" /></div>}
-      {toy.sample && (
-        <div class="stage-empty">
-          <p><strong>This cartridge is a sample.</strong> The real game will run here, filling this screen.</p>
-        </div>
-      )}
-    </div>
-    <div class="wrap about">
-      <Cartridge toy={toy} heading="span" still />
-      <div>
-        <h1>{toy.title}</h1>
-        <p>{toy.blurb}</p>
-      </div>
-    </div>
-    <div class="wrap">
-      <h2 class="next">Next on the shelf</h2>
-      <Shelf toys={next} />
-    </div>
+    <h1 class="unseen">{toy.title}</h1>
+    <Stage toy={toy} />
+    <script is:inline>
+      {
+        const frame = document.querySelector('.stage iframe');
+        const here = location.pathname;
+        // A link such as /play/<slug>/#something is for the game: pass the # part on to its frame.
+        const pass = () => location.hash.length > 1 && frame?.contentWindow.location.replace(frame.src.split('#')[0] + location.hash);
+        if (frame && location.hash.length > 1) frame.src += location.hash;
+        addEventListener('hashchange', pass);
+        // The keys belong to the game
+        frame?.addEventListener('load', () => frame.focus());
+        // After a refresh, "back" can change the address without loading the page that belongs to it
+        addEventListener('popstate', () => location.pathname !== here && location.reload());
+      }
+    </script>
   </main>
 </Base>

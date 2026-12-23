@@ -1,16 +1,13 @@
 ---
-import Dissolve from './Dissolve.astro';
-import { toys } from '../lib/toys.js';
 const files = import.meta.glob('../parts/*.svg', { eager: true, query: '?raw', import: 'default' });
-const colors = toys.map((toy) => toy.color);
+const greys = ['#ffffff', '#c9c9c9', '#ececec', '#a6a6a6'];
 const parts = Object.entries(files).map(([path, svg], i) => ({
   name: path.split('/').at(-1).replace('.svg', ''),
   svg,
-  color: colors[i % colors.length] ?? '#a3a8ae',
+  color: greys[i % greys.length],
 }));
 ---
 <section class="tray" aria-label="Loose parts">
-  <Dissolve />
   <div class="tray-text">
     <h2>Loose parts</h2>
     <p>None of these belong to anything. Throw them around.</p>

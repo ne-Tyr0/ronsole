@@ -1,7 +1,9 @@
 {
-  "title": "THWIP",
+  "title": "Thwip",
   "blurb": "Swing across the city on a web. The trick is letting go.",
   "added": "2026-12-23",
   "color": "#ee3f5f",
-  "image": "games/thwip/share.png"
+  "image": "games/thwip/share.png",
+  "bar": "#06070f",
+  "screen": [28, 124, 184, 92]
 }

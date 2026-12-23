@@ -1,11 +1,13 @@
 ---
 import Base from '../layouts/Base.astro';
 import FlipBoard from '../components/FlipBoard.astro';
+import PartsTray from '../components/PartsTray.astro';
 import { base } from '../site.js';
 ---
 <Base title="Not found">
-  <main id="main">
+  <main id="main" class="lost">
     <FlipBoard text="404" />
-    <div class="wrap intro"><p>There's no cartridge in this slot. <a href={base}>Back to the shelf</a></p></div>
+    <div class="wrap intro"><p>There's no cartridge in this slot. <a href={base}>Back to the games</a></p></div>
+    <PartsTray />
   </main>
 </Base>

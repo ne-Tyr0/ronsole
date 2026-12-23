@@ -1,22 +1,31 @@
 ---
+// A cartridge lying on the table. A plain link to the game's page; src/scripts/play.js turns it into the show.
 import { base } from '../site.js';
-const { toy, heading: Heading = 'h2', still = false } = Astro.props;
-const Tag = still ? 'div' : 'a';
+const { toy } = Astro.props;
+const [x, y, w, h] = toy.screen ?? [];
 ---
-<div class="bay">
-  <Tag class="cart" href={still ? undefined : `${base}play/${toy.slug}`} style={`--c:${toy.color};view-transition-name:cart-${toy.slug}`}>
-    <span class="shell">
-      <span class="label">
-        <span class="art" aria-hidden="true">
-          <Fragment set:html={toy.label ?? ''} />
-          {toy.preview && !still && <video src={toy.preview} muted loop playsinline disablepictureinpicture preload="none" tabindex="-1"></video>}
+<a class="game" href={`${base}play/${toy.slug}/`} data-slug={toy.slug} data-title={toy.title} data-embed={toy.html && `${base}embed/${toy.slug}.html`} style={`--c:${toy.color};--bar:${toy.bar ?? '#161616'}`}>
+  <span class="cart">
+    {toy.cart ? (
+      <>
+        <span class="own" aria-hidden="true" set:html={toy.cart} />
+        {toy.preview && <video src={toy.preview} style={`left:${x / 2.4}%;top:${y / 3}%;width:${w / 2.4}%;height:${h / 3}%`} muted loop playsinline disablepictureinpicture preload="none" tabindex="-1"></video>}
+      </>
+    ) : (
+      <>
+        <span class="shell">
+          <span class="label">
+            <span class="art" aria-hidden="true" set:html={toy.label ?? ''} />
+            <span class="plate" aria-hidden="true">{toy.title}</span>
+          </span>
         </span>
-        <Heading class="plate">{toy.title}</Heading>
-      </span>
-    </span>
-    <span class="pins" aria-hidden="true"></span>
-  </Tag>
-</div>
+        <span class="pins" aria-hidden="true"></span>
+      </>
+    )}
+  </span>
+  <h2 class="unseen">{toy.title}</h2>
+  <span class="blurb"><span>{toy.blurb}</span></span>
+</a>
 <script>
   import '../scripts/previews.js';
 </script>

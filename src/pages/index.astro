@@ -1,22 +1,28 @@
 ---
 import Base from '../layouts/Base.astro';
-import FlipBoard from '../components/FlipBoard.astro';
+import Cartridge from '../components/Cartridge.astro';
 import Lights from '../components/Lights.astro';
-import PartsTray from '../components/PartsTray.astro';
-import Shelf from '../components/Shelf.astro';
+import Stage from '../components/Stage.astro';
+import Wordmark from '../components/Wordmark.astro';
+import { base, site } from '../site.js';
 import { toys } from '../lib/toys.js';
-import { site } from '../site.js';
+const size = toys.length <= 3 ? 'few' : toys.length === 4 ? 'four' : toys.length <= 12 ? 'some' : 'many';
 ---
 <Base>
-  <header>
-    <FlipBoard text={site.name} highlight={site.highlight} />
-    <div class="wrap intro">
-      <p>{site.tagline}</p>
+  <div class="home" data-home={base}>
+    <canvas class="field" data-field aria-hidden="true"></canvas>
+    <header class="top">
+      <h1><Wordmark /><span class="unseen">{site.name}</span></h1>
       <Lights />
-    </div>
-  </header>
-  <main id="main">
-    <div class="wrap"><Shelf toys={toys} /></div>
-    <PartsTray />
-  </main>
+    </header>
+    <main id="main">
+      <ul class={`table ${size}`}>
+        {toys.map((toy) => <li><Cartridge toy={toy} /></li>)}
+      </ul>
+    </main>
+  </div>
+  <template id="stage"><Stage /></template>
 </Base>
+<script>
+  import '../scripts/play.js';
+</script>

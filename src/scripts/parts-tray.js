@@ -106,7 +106,7 @@ new ResizeObserver(() => {
   const small = width < 720;
   parts.forEach((p, i) => {
     p.x = (small ? ((i % 3) + 0.5) / 3 : p.u) * width - size / 2;
-    p.y = (small ? 0.42 + Math.floor(i / 3) * 0.24 : p.v) * tray.clientHeight - size / 2;
+    p.y = (small ? 0.53 + Math.floor(i / 3) * 0.19 : p.v) * tray.clientHeight - size / 2;
     p.vx = p.vy = 0;
     wall(p);
     if (!arrived) { p.drop = p.y + size * 1.2; p.y -= p.drop; p.el.style.opacity = 0; }

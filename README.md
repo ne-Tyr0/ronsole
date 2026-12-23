@@ -1,7 +1,7 @@
 # Ronsole
 
-A static site of small games, shown as cartridges on a shelf. Astro, with React only on pages that need it.
-Ron + console. The name, tagline and highlighted letters live in `src/site.js`, and the flip board follows.
+A static site of small games, shown as cartridges on a table. Astro, with React only on pages that need it.
+Ron + console. The name and tagline live in `src/site.js`.
 
 ```
 npm install
@@ -26,42 +26,51 @@ Then add the game, one of:
 | A single HTML file | `index.html` | Runs in its own frame, so its styles can't clash with the site. No edits needed. |
 | A React component | `Game.jsx` or `Game.tsx` | Needs a default export. Install any extra packages it imports. Tailwind is not set up. |
 
-And its label art, `label.svg`, with a `0 0 200 140` view box. Don't use ids inside it. For movement on hover, put one of these
-classes on a group: `a-turn`, `a-spin`, `a-rain`, `a-left`, `a-right`, `a-sway`, `a-shake`, `a-draw`, `a-lit` (see `global.css`).
-Without a label the cartridge is plain plastic with its title.
+And its cartridge, `cart.svg`. This is where a game gets its own look: shape, material, lettering, all of it.
 
-For gameplay on hover, add `preview.webm`: silent, a few seconds, 480 by 336 (the label's shape at twice its size), under 1 MB.
-It loops over the label while the pointer or keyboard focus is on the cartridge and is not downloaded before that.
+- View box `0 0 240 300`. The body ends at y 262; below that are the pins, which go into the console.
+- Draw the game's name in the game's own typeface, as paths. Keep it readable at 150 px wide. Don't use ids.
+- Then run `python tools/ink.py <slug>`: it draws the inked outline and the shadow. Run it again whenever the art changes.
+- For movement on hover, put a class on a group: `a-lit` (lights up; stagger with `transition-delay`), `a-sway`, `c-press` (a button
+  going down), `c-lift` (rises), `c-hand` (spins), `c-ring` (blinks), and the pair `c-off` / `c-on` (swaps one for the other).
+- Without a `cart.svg` the game gets a plain cartridge in its `color`, with `label.svg` (`0 0 200 140`) on it if there is one.
+
+For gameplay on hover, add `preview.webm` (silent, a few seconds, under 1 MB) and say where it plays on the cartridge with
+`"screen": [x, y, width, height]` in `meta.json`. It is not downloaded before the pointer or keyboard focus gets there.
+
+`"bar": "#0a1230"` in `meta.json` is the colour of the strip above the game that holds the Ronsole home button. Match the top of the game.
 
 Images and sounds too big to inline go in `public/games/<slug>/`, referenced as `/games/<slug>/file.png`.
-
-## Sample cartridges
-
-Games with `"sample": true` are placeholders with no game behind them. Turn a sample into a real one by adding the game file
-and deleting that line. `showSamples` in `src/site.js` hides or shows the rest.
 
 ## Layout
 
 ```
 src/
-  games/<slug>/     one folder per game: meta.json, label.svg, the game
+  games/<slug>/     one folder per game: meta.json, cart.svg, the game
   parts/            loose parts in the tray (drop in another SVG to add one)
   lib/toys.js       finds and checks the games
   pages/            home, /play/<slug>, /embed/<slug>.html, 404
-  components/       cartridge, shelf, flip board, parts tray, light switch, React loader
-  scripts/          flip board and parts tray behaviour
+  components/       cartridge, stage (a game filling the window), wordmark, light, flip board, parts tray, React loader
+  scripts/          the show, the toy TV, the dots, previews, flip board, parts tray
   styles/global.css colours, type, spacing, hover motion
 design/             the vibe test the look came from
 ```
 
 ## Look
 
-- The site is neutral and follows the system theme: off-black or off-white. The Lights switch overrides it. Colour only comes from the games.
-- Cartridges sit in slots. Hover lifts one so its pins show and its label moves; pressing pushes it in.
-- The flip board flips to the games' colours when touched. The same discs dissolve the shelf into the parts tray.
-- Faint scanlines over the site, never over a running game.
-- One typeface: Archivo, wide and heavy for titles.
-- On a game page the game fills the screen; everything else sits below it.
+- The home page is a table with cartridges lying on it. Nothing else is on it but the name, the light and the dots.
+- Black, white and grey only, following the system theme. The bulb overrides it. All colour comes from the games.
+- Everything on the table is drawn in the same wobbly ink as the wordmark (`src/components/Wordmark.astro`). Each cartridge is its
+  own object and gets that outline from `tools/ink.py`.
+- Picking a game: the others leave, a toy TV comes up and bites the cartridge, and its screen grows into the game. Any key or tap
+  skips it, and it is quicker from the second time on. Home plays it backwards. `src/scripts/play.js` runs it and
+  `src/scripts/machine.js` draws the TV around a screen shaped like the window.
+- The address changes to the game's own page, `/play/<slug>/`. A shared link or a refresh opens that page without the show.
+- A game's `blurb` shows on hover, and always on touch screens. Keep it under 60 characters.
+- The dots behind everything ripple from the cartridge under the pointer (`src/scripts/field.js`).
+- The wordmark sits in the same strip at the top of every game and goes home. Games use all four corners, so it never floats over them.
+- The loose parts you can throw live on the 404 page.
+- One typeface for the site: Archivo.
 
 ## Publishing
 
@@ -70,5 +79,4 @@ A push to `main` builds the site and puts it on GitHub Pages at https://ne-tyr0.
 ## Before moving to a domain
 
 - Register a domain, then set `site` and delete `base` in `astro.config.mjs`. Until then every link starts with `base` from `src/site.js`.
-- Samples show only in `npm run dev` (`showSamples` in `src/site.js`).
 - A game's share picture is `"image": "games/<slug>/share.png"` in its `meta.json`, 1200 by 630. The home page has none yet, and there is no sitemap.
