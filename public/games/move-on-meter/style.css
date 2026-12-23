@@ -1,4 +1,22 @@
 /* A paper diorama: the canvas is the scene, every panel is a sheet of cream paper laid on top of it. */
+@font-face {
+  font-family: 'Sansita Swashed';
+  font-weight: 300 900;
+  font-display: swap;
+  src: url('fonts/sansita-swashed.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Figtree';
+  font-weight: 300 900;
+  font-display: swap;
+  src: url('fonts/figtree.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Caveat';
+  font-weight: 600;
+  font-display: swap;
+  src: url('fonts/caveat.woff2') format('woff2');
+}
 :root {
   color-scheme: light;
   --ink: #2b1a3a;

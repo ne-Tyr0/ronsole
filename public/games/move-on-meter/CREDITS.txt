@@ -11,5 +11,5 @@ Recorded instruments
 - Nylon guitar: tonejs-instruments by N. Brosowsky, CC BY 3.0. https://github.com/nbrosowsky/tonejs-instruments
   Changes: trimmed, levelled, retuned by a few cents and packed into one file.
 
-Fonts: Sansita Swashed, Figtree, Caveat (SIL Open Font License), served by Google Fonts.
+Fonts: Sansita Swashed, Figtree, Caveat, under the SIL Open Font License 1.1. The licence is in fonts/OFL.txt.
 "Lifetime" by Ben&Ben is only linked to. This game is not affiliated with Ben&Ben.
