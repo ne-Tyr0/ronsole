@@ -141,7 +141,8 @@ const buzz = (ms) => { if (save.sound && !calm.matches && navigator.vibrate && n
 
 // ---------- What happens when the rules say so ----------
 const hear = {
-  launch(e) { fx.thump = 1; fx.kick = 1; sound.launch(G.sent, e.auto); buzz(8); signs.hud.tip.v += 1.3; signs.sound.swing.v += (random() - .5) * .8; for (const d of G.rule.twin ? [1, -1] : [1]) puff(0, 262 * d, 12, { speed: 300, size: 24, wide: 1.5, life: .5 }); $('hint').hidden = true; if (!G.n && G.sent === 1) quiet(); if (e.auto) note("Left without you. Doesn't count!", 0, 470, 'shave', 0, 1.5); },
+  // The looks of the places ahead wait for the first launch: leaving while they are being made holds up the way out.
+  launch(e) { if (!ahead) { ahead = true; setTimeout(() => stage.later(), 400); } fx.thump = 1; fx.kick = 1; sound.launch(G.sent, e.auto); buzz(8); signs.hud.tip.v += 1.3; signs.sound.swing.v += (random() - .5) * .8; for (const d of G.rule.twin ? [1, -1] : [1]) puff(0, 262 * d, 12, { speed: 300, size: 24, wide: 1.5, life: .5 }); $('hint').hidden = true; if (!G.n && G.sent === 1) quiet(); if (e.auto) note("Left without you. Doesn't count!", 0, 470, 'shave', 0, 1.5); },
   drop({ j, prize }) {
     sound.drop(j.kind); j.born = clock; j.rx = random() * 6; puff(j.x, j.y, 4, { size: 12, speed: 120, life: .35 }); if (j.kind === 'booster') return;
     const fresh = spot(j.kind), t = j.K.tier || 0; if (fresh) keep(); label(j, fresh, prize); if (!t) return;
@@ -190,6 +191,7 @@ function seat() { if ($('end').hidden || !signs.buttons) return; for (const [id,
 for (const id of ['again', 'mess', 'share', 'sound']) { const e = $(id), hold = (on) => () => { const P = id === 'sound' ? signs.sound : signs.buttons?.[id]; if (P) { if (on && !P.held) sound.press(); P.held = on; } }; e.addEventListener('pointerdown', hold(true)); for (const k of ['pointerup', 'pointerleave', 'pointercancel', 'blur']) e.addEventListener(k, hold(false)); }
 
 // ---------- Zooming out ----------
+let ahead = false;
 function go() {
   const old = G; quiet(); sound.zoom(); start(save.from); $('hint').hidden = true; sound.playing = false; fx.zoom = { old, t: 0, len: calm.matches ? .01 : 2.4 };
 }
@@ -317,6 +319,6 @@ function frame(now) {
 }
 document.addEventListener('visibilitychange', () => { last = 0; if (sound.x) document.hidden ? sound.x.suspend() : sound.x.resume(); });
 addEventListener('resize', size);
-view = homeView(place(save.from.n), false); start(save.from); size(); if (G.n) arrive(); warm(G.n); requestAnimationFrame(frame); setTimeout(() => stage.later(), 800);
+view = homeView(place(save.from.n), false); start(save.from); size(); if (G.n) arrive(); warm(G.n); requestAnimationFrame(frame);
 if (document.fonts) Promise.all(['700 30px Park', '400 18px Park'].map((f) => document.fonts.load(f))).then(() => { signs.loaded = 1; signs.redo(); });
 window.mess = { R, step, press, start, stage, fx, save, sound, signs, freeze: (v) => { frame.off = v; }, has: (n) => !!scene(n), say: hear, get G() { return G; }, get view() { return view; } }; // for tests
