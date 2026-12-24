@@ -42,6 +42,10 @@ const wire = () => {
   const master = node(S.on ? .9 : 0, out), lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 18000; lp.connect(master); bus = { ac, master, lp, sfx: node(1, master), music: node(S.music ? 1 : 0, lp), bed: node(1, lp), crowd: null }; bus.crowd = node(0, bus.bed);
 };
 const ease = (p, v, t = .4) => { const n = bus.ac.currentTime; p.cancelScheduledValues(n); p.setTargetAtTime(v, n, t / 3); };
+/* opening the speakers can hold up the whole page, sometimes for over a second, so it happens before the first tap: made without a device, which is instant, then given the speakers in the background.
+   a browser that can't do that looks for the device first, which makes opening it quicker. S.ac stays empty until the tap, so nothing plays before it. don't suspend() the early one, it can stay silent */
+const AC = window.AudioContext || window.webkitAudioContext, free = !!(AC && AC.prototype.setSinkId), early = () => { if (S.ac || S.early || !AC) return; try { S.early = new AC(free ? { sinkId: { type: 'none' } } : undefined); if (free) S.early.setSinkId('').catch(() => {}); } catch (e) { /* the tap opens it */ } };
+if (free) setTimeout(early, 30); else (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices ? navigator.mediaDevices.enumerateDevices() : Promise.resolve()).catch(() => {}).then(early);
 S.wake = () => { old.wake(); if (!S.ac) return; if (!bus) wire(); if (S.ac.state === 'running') { play(); } else if (S.ac.resume) S.ac.resume().then(play, () => {}); };
 /* phones only unlock sound on the way up, so listen for both */
 for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => { if (S.on && (!S.ac || S.ac.state !== 'running')) S.wake(); }, { capture: true, passive: true });

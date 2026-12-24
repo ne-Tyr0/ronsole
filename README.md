@@ -80,6 +80,8 @@ design/             the vibe test the look came from
 - The TV shows a game as soon as it has drawn something, not when its last file is in.
 - `tools/squeeze.mjs` shrinks the games' scripts and styles in `dist` after a build. The sources stay as written.
 - Games serve their own fonts. Waiting for Google's cost Roofed! seconds on a first visit.
+- Opening the speakers can freeze the page for over a second. Never make an `AudioContext` in the first tap: make it when the game loads,
+  without a device where the browser can, and let the tap only start it. `ahead()` in Earth Is Full's `sound.js` shows how.
 
 ## Publishing
 

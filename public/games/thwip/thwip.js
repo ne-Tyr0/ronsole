@@ -6243,11 +6243,26 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
     return g;
   }
 
-  function init() {
-    if (started) return true;
-    var AC = global.AudioContext || global.webkitAudioContext;
+  /* Opening the speakers can hold up the whole page, sometimes for over a
+   * second, so the desk is built before the first click: without a device,
+   * which is instant, then given the speakers in the background. A browser
+   * that can't do that looks for the device first, which makes opening it
+   * quicker. `started` stays false until the click, so nothing plays before
+   * it. Don't suspend() the early one: it can stay silent. */
+  function ahead() {
+    var AC = global.AudioContext || global.webkitAudioContext, nav = global.navigator && global.navigator.mediaDevices;
+    if (!AC) return;
+    if (AC.prototype.setSinkId) { setTimeout(function () { desk(true); }, 30); return; }
+    (nav && nav.enumerateDevices ? nav.enumerateDevices() : Promise.resolve()).catch(function () { }).then(function () { desk(false); });
+  }
+
+  function desk(free) {
+    if (ctx) return true;
+    var AC = global.AudioContext || global.webkitAudioContext, how = { latencyHint: 'interactive' };
     if (!AC) return false;
-    try { ctx = new AC({ latencyHint: 'interactive' }); } catch (e) { return false; }
+    if (free) how.sinkId = { type: 'none' };
+    try { ctx = new AC(how); } catch (e) { return false; }
+    if (free) ctx.setSinkId('').catch(function () { });
 
     // a brick wall at the end, so ten things at once is loud and never crackly
     var lim = ctx.createDynamicsCompressor();
@@ -6290,7 +6305,13 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
     windGain = gainNode(0, bus.sfx);
     w.connect(windFilter); windFilter.connect(windGain);
     w.start();
+    return true;
+  }
 
+  function init() {
+    if (started) return true;
+    if (!desk(false)) return false;
+    bus.master.gain.value = muted ? 0 : vol.master;
     started = true;
     if (T.Settings) T.Settings.pushVolumes();
     bake();
@@ -6458,6 +6479,7 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
   T.Audio = {
     ready: function () { return started; },
     init: init,
+    ahead: ahead,
     bake: bake,
     resume: function () {
       if (!init()) return;
@@ -11543,6 +11565,7 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
   });
   // browsers hold audio back until the first real gesture, wherever it lands
   document.addEventListener('pointerdown', function () { Audio.resume(); }, true);
+  Audio.ahead();
 
   /* Screen cursor to world point, and then through aim assist.
    *

@@ -30,7 +30,7 @@ G.load = k => { try { return JSON.parse(localStorage.getItem('roofed.' + k)); } 
 const snd = G.snd = { on: G.load('sound') !== false, ac: null, note() {}, chord() {}, thump() {} };
 snd.wake = () => {
   if (!snd.on) return;
-  try { if (!snd.ac) snd.ac = new (window.AudioContext || window.webkitAudioContext)(); if (snd.ac.state === 'suspended') snd.ac.resume(); } catch (e) { snd.on = false; }
+  try { if (!snd.ac) snd.ac = snd.early || new (window.AudioContext || window.webkitAudioContext)(); if (snd.ac.state === 'suspended') snd.ac.resume(); } catch (e) { snd.on = false; }
 };
 
 /* ---- effects: floating numbers, bits, shake, hit-stop, impact flash ---- */
