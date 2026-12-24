@@ -146,19 +146,43 @@
     rv.connect(mus);
     return { ctx, out, mus, fx, wet };
   };
+  // Opening the speakers can hold up the whole page, sometimes for over a second, so it happens before the first tap: made without a
+  // device, which is instant, then given the speakers in the background. A browser that can't do that looks for the device first, which
+  // makes opening it quicker. x stays empty until the tap, so nothing plays before it. Don't suspend() the early one, it can stay silent.
+  let early = null;
+  const Ctx = window.AudioContext || window.webkitAudioContext,
+    free = !!(Ctx && Ctx.prototype.setSinkId);
+  const ahead = () => {
+    if (x || early || !Ctx) return;
+    try {
+      const how = { latencyHint: 'interactive' };
+      if (free) how.sinkId = { type: 'none' };
+      early = { x: new Ctx(how) };
+      if (free) early.x.setSinkId('').catch(() => {});
+    } catch (e) {
+      return;
+    }
+    setTimeout(() => {
+      if (!x) early.G = graph(early.x);
+    }, 60);
+  };
+  if (free) setTimeout(ahead, 30);
+  else {
+    const md = navigator.mediaDevices;
+    (md && md.enumerateDevices ? md.enumerateDevices() : Promise.resolve()).catch(() => {}).then(ahead);
+  }
   A.start = () => {
     if (x) {
       if (x.state === 'suspended' && !document.hidden) x.resume();
       return;
     }
-    const C = window.AudioContext || window.webkitAudioContext;
-    if (!C) return;
+    if (!Ctx) return;
     try {
-      x = new C({ latencyHint: 'interactive' });
+      x = early ? early.x : new Ctx({ latencyHint: 'interactive' });
     } catch (e) {
       return;
     }
-    G = graph(x);
+    G = (early && early.G) || graph(x);
     G.out.gain.value = R.S.mute ? 0 : 1;
     x.resume();
     loadAll();
