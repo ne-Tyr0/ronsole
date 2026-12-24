@@ -152,8 +152,7 @@ addEventListener('resize', place); new ResizeObserver(place).observe(frame);
 
 { const s = G.load('sound'), m = G.load('music'); if (s !== null) G.snd.on = s; if (m !== null) G.snd.music = m; } $$('[data-icon]').forEach(e => { e.insertAdjacentHTML('afterbegin', ICON[e.dataset.icon]); }); g.init(); shown = g.s.coins; document.body.dataset.tab = tab; welcome();
 /* the signs in the stands are painted with the title font, so give it a moment. without it the game starts anyway and repaints later */
-const sheet0 = $('link[media]'), styled = !sheet0 || sheet0.media === 'all' ? Promise.resolve() : new Promise(r => { sheet0.addEventListener('load', r); sheet0.addEventListener('error', r); });
-const letters = !document.fonts ? Promise.resolve() : styled.then(() => Promise.all(['20px "Dela Gothic One"', '16px "Atkinson Hyperlegible"', '700 16px "Atkinson Hyperlegible"'].map(f => document.fonts.load(f)))).catch(() => {});
+const letters = !document.fonts ? Promise.resolve() : Promise.all(['20px "Dela Gothic One"', '16px "Atkinson Hyperlegible"', '700 16px "Atkinson Hyperlegible"'].map(f => document.fonts.load(f))).catch(() => {});
 let begun = false; const begin = () => { if (begun) return; begun = true; if (g.s.played) go('home'); else go('match', 0); place(); requestAnimationFrame(loop); };
 letters.then(() => { if (begun) { G.Scene.fresh(); A.freshParts(); homeKey = ''; $$('canvas', frame).forEach(c => { c._s = null; }); } begin(); }); setTimeout(begin, 1200);
 G.rl = { g, D, go, setTab, result, pause, view };

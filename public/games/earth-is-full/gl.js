@@ -76,18 +76,27 @@ void main(){ vec2 w=((uv*2.-1.-V.zw)/V.xy-G.xy)/G.z; float r=length(w),e=px/G.z;
  if(warn.w>0.){ float t=smoothstep(26.,22.,abs(w.y-warn.y))*step(.5,fract((w.x*warn.z)/90.-warn.x)); c=mix(c,vec3(1),t*.55*warn.w); }
  o=vec4(c+(h(gl_FragCoord.xy+fract(T)*61.)-.5)/160.,1); }`;
 
+const only = (n) => FS.replace('uniform int pat;', `const int pat=${n};`); // the paint for one look
+
 export class Stage {
   constructor(canvas) {
     const g = this.g = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' }); if (!g) throw new Error('no webgl2');
     this.canvas = canvas; this.lost = false; canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
-    // Start them all before waiting for any, so they get ready side by side: the first visit is slow otherwise.
-    // The one for many small things only ever draws plain paint (pat 0), so it leaves the planets out.
-    const many = (v) => v.replace('#version 300 es', '#version 300 es\n#define MANY'), plain = FS.replace('uniform int pat;', 'const int pat=0;');
-    const made = { one: this.start(VS, FS), many: this.start(many(VS), plain), mask: this.start(VS, MASK), maskMany: this.start(many(VS), MASK), blur: this.start(QUAD, BLUR), back: this.start(QUAD, BACK) };
+    // Every look (pat) is its own small program. All of them in one took over 4 seconds to get ready on a first visit.
+    // Start the ones the first screen needs before waiting for any, so they get ready side by side. The rest follow in later().
+    const many = (v) => v.replace('#version 300 es', '#version 300 es\n#define MANY'); this.made = {}; this.looks = {}; for (const n of [1, 11, 10, 0, 12, 9]) this.begin(n);
+    const made = { many: this.start(many(VS), only(0)), mask: this.start(VS, MASK), maskMany: this.start(many(VS), MASK), blur: this.start(QUAD, BLUR), back: this.start(QUAD, BACK) };
     this.P = {}; for (const k in made) this.P[k] = this.ready(made[k]);
     this.empty = g.createVertexArray(); this.bits = { ball: this.mesh(new Toy().add(ball(1, 10), '#ffffff')), chip: this.mesh(new Toy().add(box(1.5, 1.1, .8, .2, 1), '#ffffff')) };
     for (const b of Object.values(this.bits)) { g.bindVertexArray(b.vao); b.buf = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, b.buf); g.bufferData(g.ARRAY_BUFFER, 700 * 40, g.DYNAMIC_DRAW); [[3, 4, 0], [4, 4, 16], [5, 2, 32]].forEach(([l, n, o]) => { g.enableVertexAttribArray(l); g.vertexAttribPointer(l, n, g.FLOAT, false, 40, o); g.vertexAttribDivisor(l, 1); }); b.data = new Float32Array(7000); }
     this.shade = [0, 1].map(() => this.target(4, 4)); g.enable(g.CULL_FACE); g.cullFace(g.BACK); this.M = new Float32Array(16); this.list = []; this.t = 0; this.wood = this.ink(null, null);
+  }
+  begin(n) { return this.made[n] ||= this.start(VS, only(n)); }
+  look(n) { return this.looks[n] ||= this.ready(this.begin(n)); }
+  // Get the looks of the places ahead ready, one at a time, without holding up the game. One that is needed sooner is made on the spot.
+  later(todo = [7, 3, 2, 8, 4, 5, 6]) {
+    const g = this.g, side = g.getExtension('KHR_parallel_shader_compile'), n = todo.find((k) => !this.looks[k]); if (n === undefined || this.lost) return; const p = this.begin(n), t = performance.now();
+    const wait = () => { if (this.lost) return; if (side ? !g.getProgramParameter(p, side.COMPLETION_STATUS_KHR) : performance.now() - t < 500) return setTimeout(wait, 60); this.look(n); this.later(todo); }; setTimeout(wait, 60);
   }
   start(vs, fs) {
     const g = this.g, p = g.createProgram(); for (const [t, s] of [[g.VERTEX_SHADER, vs], [g.FRAGMENT_SHADER, fs]]) { const h = g.createShader(t); g.shaderSource(h, s); g.compileShader(h); g.attachShader(p, h); }
@@ -129,9 +138,11 @@ export class Stage {
     const g = this.g, W = this.W, H = this.H; let deep = 5200, V = [2 * cam.s / W, 2 * cam.s / H, cam.x / W * 2 - 1, 1 - cam.y / H * 2]; const base = [0, 0, 1, 1]; this.t = look.t; const list = this.list; this.list = [];
     for (const k of ['ball', 'chip']) { const b = this.bits[k], a = bits[k] || []; b.c = Math.min(700, a.length); for (let i = 0; i < b.c; i++) { const q = a[i], o = i * 10; b.data[o] = q.x; b.data[o + 1] = q.y; b.data[o + 2] = q.z || 0; b.data[o + 3] = q.s; b.data[o + 4] = q.c[0]; b.data[o + 5] = q.c[1]; b.data[o + 6] = q.c[2]; b.data[o + 7] = q.shine ?? .3; b.data[o + 8] = q.a || 0; b.data[o + 9] = q.b || 0; } if (b.c) { g.bindBuffer(g.ARRAY_BUFFER, b.buf); g.bufferSubData(g.ARRAY_BUFFER, 0, b.data, 0, b.c * 10); } }
     const use = (p, target) => { g.useProgram(p.p); g.uniform4fv(p.u.V, V); g.uniform4fv(p.u.G, base); if (p.u.deep) g.uniform1f(p.u.deep, deep); if (p.u.drop) g.uniform2f(p.u.drop, target ? 26 : 0, target ? -58 : 0); if (p.u.bg) g.uniform3fv(p.u.bg, look.bg); if (p.u.T) g.uniform1f(p.u.T, look.t); return p; };
-    const items = (p, a, shadow) => { for (const o of a) { if (shadow && (o.glass || o.noShadow)) continue; const G = o.group; g.uniformMatrix4fv(p.u.M, false, this.model(o)); g.uniform4fv(p.u.G, G ? [G.x, G.y, G.s, Math.min(1, 1 / G.s) * (o.zs || 1)] : base); g.uniform1f(p.u.alpha, o.alpha ?? 1); if (!shadow) { g.uniform1i(p.u.pat, o.glass ? 9 : o.pat || 0); g.uniform4fv(p.u.mixc, o.mix || [0, 0, 0, 0]);
+    const items = (p, a, shadow) => { let was = -1; for (const o of a) { if (shadow && (o.glass || o.noShadow)) continue; const G = o.group;
+      if (!shadow) { const n = o.glass ? 9 : o.pat || 0; if (n !== was) { was = n; p = use(this.look(n)); g.uniform1i(p.u.map, 0); g.uniform1i(p.u.wood, 3); g.uniform1i(p.u.ink, 4); } }
+      g.uniformMatrix4fv(p.u.M, false, this.model(o)); g.uniform4fv(p.u.G, G ? [G.x, G.y, G.s, Math.min(1, 1 / G.s) * (o.zs || 1)] : base); g.uniform1f(p.u.alpha, o.alpha ?? 1); if (!shadow) { g.uniform4fv(p.u.mixc, o.mix || [0, 0, 0, 0]);
       if (o.pat > 9) { g.uniform4fv(p.u.board, o.board); g.uniform4fv(p.u.paint, o.paint || [0, 0, 0, 0]); g.uniform3fv(p.u.pen, o.ink ? o.pen : [-1, 0, 0]); g.uniform3fv(p.u.pen2, o.pen2 || [1, 1, 1]); g.uniform1f(p.u.grain, o.grain ?? 1); g.uniform1f(p.u.face, o.face ?? 0); if (o.ink) { g.activeTexture(g.TEXTURE4); g.bindTexture(g.TEXTURE_2D, o.ink); g.activeTexture(g.TEXTURE0); } } } g.bindVertexArray(o.mesh.vao); g.drawElements(g.TRIANGLES, o.mesh.n, o.mesh.type, 0); } };
-    const many = (p, shadow) => { for (const k of ['ball', 'chip']) { const b = this.bits[k]; if (!b.c) continue; if (!shadow) { g.uniform1i(p.u.pat, 0); g.uniform4f(p.u.mixc, 0, 0, 0, 0); } g.uniform1f(p.u.alpha, 1); g.bindVertexArray(b.vao); g.drawElementsInstanced(g.TRIANGLES, b.n, b.type, 0, b.c); } };
+    const many = (p, shadow) => { for (const k of ['ball', 'chip']) { const b = this.bits[k]; if (!b.c) continue; if (!shadow) g.uniform4f(p.u.mixc, 0, 0, 0, 0); g.uniform1f(p.u.alpha, 1); g.bindVertexArray(b.vao); g.drawElementsInstanced(g.TRIANGLES, b.n, b.type, 0, b.c); } };
     // 1. shadows, small and blurred
     g.disable(g.DEPTH_TEST); g.disable(g.BLEND); const [A, B] = this.shade; g.viewport(0, 0, A.w, A.h); g.bindFramebuffer(g.FRAMEBUFFER, A.f); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); items(use(this.P.mask, 1), list, true); many(use(this.P.maskMany, 1), true); g.disable(g.BLEND);
     g.bindVertexArray(this.empty); g.useProgram(this.P.blur.p); g.activeTexture(g.TEXTURE0); g.uniform1i(this.P.blur.u.s, 0); const rad = Math.max(1, cam.s * 46 * A.w / W / 3); for (const [f, t, x, y] of [[B, A, rad * .5 / A.w, 0], [A, B, 0, rad * .5 / A.h], [B, A, rad / A.w, 0], [A, B, 0, rad / A.h]]) { g.bindFramebuffer(g.FRAMEBUFFER, f.f); g.bindTexture(g.TEXTURE_2D, t.t); g.uniform2f(this.P.blur.u.d, x, y); g.drawArrays(g.TRIANGLES, 0, 3); }
@@ -141,11 +152,11 @@ export class Stage {
       g.uniform1f(p.u.has, look.now ? look.has ?? 1 : 0); g.uniform3fv(p.u.stars, look.stars || [0, 0, 0]); g.uniform4fv(p.u.fall, look.fall || [0, 0, 0, 0]); g.uniform3fv(p.u.fallc, look.fallc || [1, 1, 1]); g.uniform2fv(p.u.blow, look.blow || [0, 0]); g.uniform1f(p.u.shade, look.shade ?? .3); g.uniform1f(p.u.warp, look.warp || 0); g.uniform4fv(p.u.dust, look.dust || [0, 0, 0, 0]); g.uniform1f(p.u.both, look.both ? 1 : 0); g.uniform1f(p.u.cross, look.was ? look.cross : 1); g.uniform2f(p.u.px2, W, H); const slot = (L, e, n) => { g.uniform1i(p.u[e], n); if (!L) return; g.activeTexture(g.TEXTURE0 + n); g.bindTexture(g.TEXTURE_2D, L.t); g.uniformMatrix3fv(p.u[e.toUpperCase()], false, L.m); }; slot(look.was || look.now, 'a0', 1); slot(look.now || look.was, 'b0', 2); g.activeTexture(g.TEXTURE0); g.drawArrays(g.TRIANGLES, 0, 3); }
     // 3. solid things, then see-through things
     g.enable(g.DEPTH_TEST); g.depthMask(true); g.bindTexture(g.TEXTURE_2D, this.map); const solid = [], glass = []; for (const o of list) (o.glass || (o.alpha ?? 1) < 1 ? glass : solid).push(o); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
-    let p = use(this.P.one); g.uniform1i(p.u.map, 0); items(p, solid); const q = use(this.P.many); g.uniform1i(q.u.map, 0); many(q); p = use(this.P.one); g.depthMask(false); items(p, glass); g.depthMask(true);
+    items(null, solid); const q = use(this.P.many); g.uniform1i(q.u.map, 0); many(q); g.depthMask(false); items(null, glass); g.depthMask(true);
     // 4. signs, over everything: solid parts, then their shadows, then see-through parts
     if (front?.length) {
-      V = [2 / W, 2 / H, 0, 0]; deep = 1500; g.clear(g.DEPTH_BUFFER_BIT); g.activeTexture(g.TEXTURE3); g.bindTexture(g.TEXTURE_2D, this.wood); g.activeTexture(g.TEXTURE0); p = use(this.P.one); g.uniform1i(p.u.wood, 3); g.uniform1i(p.u.ink, 4);
-      items(p, front.filter((o) => !o.glass && o.pat !== 12)); g.depthMask(false); items(p, front.filter((o) => o.pat === 12)); items(p, front.filter((o) => o.glass)); g.depthMask(true);
+      V = [2 / W, 2 / H, 0, 0]; deep = 1500; g.clear(g.DEPTH_BUFFER_BIT); g.activeTexture(g.TEXTURE3); g.bindTexture(g.TEXTURE_2D, this.wood); g.activeTexture(g.TEXTURE0);
+      items(null, front.filter((o) => !o.glass && o.pat !== 12)); g.depthMask(false); items(null, front.filter((o) => o.pat === 12)); items(null, front.filter((o) => o.glass)); g.depthMask(true);
     }
     g.bindVertexArray(null);
   }

@@ -72,6 +72,14 @@ design/             the vibe test the look came from
 - The loose parts you can throw live on the 404 page.
 - One typeface for the site: Archivo.
 
+## Speed
+
+- Hovering or touching a cartridge fetches the game's page and every script, style and font that page names. A game whose code
+  loads more code should name those files too, with `<link rel="modulepreload">` or `<link rel="preload">`.
+- The TV shows a game as soon as it has drawn something, not when its last file is in.
+- `tools/squeeze.mjs` shrinks the games' scripts and styles in `dist` after a build. The sources stay as written.
+- Games serve their own fonts. Waiting for Google's cost Roofed! seconds on a first visit.
+
 ## Publishing
 
 A push to `main` builds the site and puts it on GitHub Pages at https://ne-tyr0.github.io/ronsole/ (`.github/workflows/pages.yml`).

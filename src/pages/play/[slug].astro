@@ -22,6 +22,8 @@ const { toy } = Astro.props;
         const pass = () => location.hash.length > 1 && frame?.contentWindow.location.replace(frame.src.split('#')[0] + location.hash);
         if (frame && location.hash.length > 1) frame.src += location.hash;
         addEventListener('hashchange', pass);
+        // Wakes the computer's audio in the background, so the first tap doesn't have to wait for it
+        navigator.mediaDevices?.enumerateDevices?.().catch(() => {});
         // The keys belong to the game
         frame?.addEventListener('load', () => frame.focus());
         // After a refresh, "back" can change the address without loading the page that belongs to it

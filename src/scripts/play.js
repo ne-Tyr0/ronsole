@@ -52,6 +52,20 @@ const bite = {
   },
 };
 
+// When a game can be seen: its code has run and it has drawn something. Its own "load" comes later, since that
+// also waits for every last file, and one slow font server can hold it up for seconds.
+const ready = (frame) => new Promise((done) => {
+  let loaded = 0;
+  frame.addEventListener('load', () => { loaded = performance.now(); });
+  requestAnimationFrame(function look() {
+    if (!frame.isConnected) return; // closed again before it was ready
+    const inside = frame.contentWindow?.performance;
+    const ran = inside?.getEntriesByType('navigation')[0]?.domContentLoadedEventEnd > 0;
+    if ((ran && inside.getEntriesByName('first-contentful-paint').length) || (loaded && performance.now() - loaded > 1500)) done();
+    else requestAnimationFrame(look);
+  });
+});
+
 function open(game, { push = true, instant = false } = {}) {
   if (push) history.pushState({}, '', game.href);
   launches += 1;
@@ -132,6 +146,10 @@ function open(game, { push = true, instant = false } = {}) {
     me.phase = 'open';
     layer.classList.add('open');
     home.classList.add('away');
+    // The first sound on a page has to wake the computer's audio, which froze games for a third of a second on the
+    // first tap. Asking for the list of devices wakes it in the background. It needs no permission.
+    // Not during the show: that costs it a few frames.
+    navigator.mediaDevices?.enumerateDevices?.().catch(() => {});
     const frame = document.createElement('iframe');
     frame.src = game.dataset.embed;
     frame.title = game.dataset.title;
@@ -139,7 +157,7 @@ function open(game, { push = true, instant = false } = {}) {
     const late = setTimeout(() => {
       if (show === me) cover.insertAdjacentHTML('beforeend', `<a href="${game.href}">Taking a while. Open it on its own page</a>`);
     }, 7000);
-    frame.addEventListener('load', () => {
+    ready(frame).then(() => {
       clearTimeout(late);
       if (show !== me || me.phase !== 'open') return;
       cover.classList.add('gone');
@@ -211,13 +229,23 @@ addEventListener('pointerdown', skip);
 addEventListener('keydown', skip);
 for (const type of ['wheel', 'touchmove']) addEventListener(type, (e) => show && e.cancelable && e.preventDefault(), { passive: false });
 
-// Start fetching the game as soon as someone looks interested
+// Start fetching the game as soon as someone looks interested: its page and every file the page names, so it is
+// all there by the time the machine has the cartridge.
 const warm = new Set();
+const fetchAll = async (url) => {
+  const text = await (await fetch(url)).text();
+  const page = new DOMParser().parseFromString(text, 'text/html');
+  const from = new URL(page.querySelector('base')?.getAttribute('href') ?? '', new URL(url, location));
+  for (const el of page.querySelectorAll('script[src], link[rel="stylesheet"], link[rel="modulepreload"], link[rel="preload"]')) {
+    const file = new URL(el.getAttribute('src') ?? el.getAttribute('href'), from);
+    if (file.origin === location.origin) fetch(file).then((r) => r.blob()).catch(() => {});
+  }
+};
 for (const game of games.values()) {
   const fetchIt = () => {
     if (warm.has(game) || navigator.connection?.saveData) return;
     warm.add(game);
-    document.head.append(Object.assign(document.createElement('link'), { rel: 'prefetch', href: game.dataset.embed }));
+    fetchAll(game.dataset.embed).catch(() => warm.delete(game));
   };
   for (const type of ['pointerenter', 'pointerdown', 'focus']) game.addEventListener(type, fetchIt);
 }

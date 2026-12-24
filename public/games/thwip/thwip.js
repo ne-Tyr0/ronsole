@@ -5740,13 +5740,15 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
    * Everything takes the context as its first argument, so the same recipe
    * renders offline into the bank or live into the speakers. */
 
+  // The same noise for everybody, made once per sample rate: the bank has a context per take
+  var noises = {};
   function noiseOf(A) {
-    if (A._noise) return A._noise;
+    if (noises[A.sampleRate]) return noises[A.sampleRate];
     var len = Math.floor(A.sampleRate * 1.3);
     var b = A.createBuffer(1, len, A.sampleRate), d = b.getChannelData(0);
     var r = M.rng(90210);
     for (var i = 0; i < len; i++) d[i] = r() * 2 - 1;
-    A._noise = b;
+    noises[A.sampleRate] = b;
     return b;
   }
 
@@ -6213,10 +6215,17 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
       for (var i = 0; i < BANK[name].v; i++) jobs.push([name, i]);
     });
     jobs.sort(function (a, b) { return rank[BANK[a[0]].on] - rank[BANK[b[0]].on]; });
+    // between frames, so that starting to play early never costs one
+    function spare() {
+      return new Promise(function (go) {
+        if (global.requestIdleCallback) global.requestIdleCallback(go, { timeout: 120 });
+        else setTimeout(go, 0);
+      });
+    }
     function lane() {
       var j = jobs.shift();
       if (!j) return Promise.resolve();
-      return bakeTake(OAC, j[0], j[1]).catch(function () { }).then(lane);
+      return bakeTake(OAC, j[0], j[1]).catch(function () { }).then(spare).then(lane);
     }
     // three at a time: enough to overlap the renders, few enough to stay polite
     baking = Promise.all([lane(), lane(), lane()]).then(function () {

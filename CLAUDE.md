@@ -5,6 +5,7 @@ Static Astro site of small games. See README.md for structure and the look.
 - A new game is a folder in `src/games/`; don't add per-game pages or lists.
 - Keep a supplied game's behaviour and art unchanged unless asked.
 - Run `npm run build` after adding a game.
+- Speed rules for games are under Speed in README.md: name every code file in the page, serve fonts from the game's folder.
 
 ## Earth Is Full (`src/games/earth-is-full/`, code in `public/games/earth-is-full/`)
 
@@ -18,6 +19,7 @@ Static Astro site of small games. See README.md for structure and the look.
 - Keep the whole game under 2 MB (it is 1.9).
 - No menus during play: a full place moves on by itself, and upgrades are objects you launch into.
 - `warm()` in `main.js` builds shapes ahead of time. Add new objects there or they stutter when they first appear.
+- In `gl.js` each look (`pat`) is its own small shader. Don't merge them: as one shader the first visit took over 4 seconds. The constructor starts the ones the first screen needs, `later()` gets the rest ready during play. A new `pat` goes in one of those two lists.
 - `gl.js` renderer, `shapes.js` shape kit, `sound.js` plays the recordings, `main.js` screen and menus.
 - Don't push or publish without the owner's OK.
 
@@ -30,7 +32,7 @@ Static Astro site of small games. See README.md for structure and the look.
 - Upgrades happen only between matches. Nothing but the score and the pause button is on screen during a rally.
 - Figures: one outline round the whole body, no lines inside, depth by tone. They are drawn from a sheet of ready-made parts (`doll` in `arcade.js`), three times faster than stroking them. `G.Arc.slow = 1` in the console switches to the slow way, to compare.
 - The canvas gets softer by itself on slow machines and goes back if that didn't help. Check speed at a full 1920x970 window, not only at phone size.
-- Signs are painted into the scenery, so the title font must load first; the game waits up to 1.2 s and repaints if it is late. Fonts (Dela Gothic One, Atkinson Hyperlegible, both OFL) come from Google Fonts.
+- Signs are painted into the scenery, so the title font must load first; the game waits up to 1.2 s and repaints if it is late. Fonts (Dela Gothic One, Atkinson Hyperlegible, both OFL) are in `fonts/`, latin letters only.
 - Layouts: phone, wide window, and a phone held sideways (`max-height: 560px`). Check all three.
 - Music: five Komiku songs (CC0), each a calm and a loud version that must keep the same length and line up on the beat. Menus play calm, matches play loud. `SONGS` in `sound.js`.
 - Sound effects and jingles: real recordings only, no tone generators. `docs/roofed/sounds.md` lists sources, licences and how to rebuild. `docs/roofed/sound/cut_audio.py` cuts them, `pack.py` joins the short ones in `audio/hits.bin` and prints their cut positions (`PACK` in `sound.js`). Ask the owner before downloading new ones.

@@ -317,6 +317,6 @@ function frame(now) {
 }
 document.addEventListener('visibilitychange', () => { last = 0; if (sound.x) document.hidden ? sound.x.suspend() : sound.x.resume(); });
 addEventListener('resize', size);
-view = homeView(place(save.from.n), false); start(save.from); size(); if (G.n) arrive(); warm(G.n); requestAnimationFrame(frame);
+view = homeView(place(save.from.n), false); start(save.from); size(); if (G.n) arrive(); warm(G.n); requestAnimationFrame(frame); setTimeout(() => stage.later(), 800);
 if (document.fonts) Promise.all(['700 30px Park', '400 18px Park'].map((f) => document.fonts.load(f))).then(() => { signs.loaded = 1; signs.redo(); });
 window.mess = { R, step, press, start, stage, fx, save, sound, signs, freeze: (v) => { frame.off = v; }, has: (n) => !!scene(n), say: hear, get G() { return G; }, get view() { return view; } }; // for tests

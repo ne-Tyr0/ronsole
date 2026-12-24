@@ -1,3 +1,6 @@
+@font-face { font-family: "Dela Gothic One"; font-weight: 400; font-display: swap; src: url(fonts/dela-gothic-one.woff2) format("woff2"); }
+@font-face { font-family: "Atkinson Hyperlegible"; font-weight: 400; font-display: swap; src: url(fonts/atkinson.woff2) format("woff2"); }
+@font-face { font-family: "Atkinson Hyperlegible"; font-weight: 700; font-display: swap; src: url(fonts/atkinson-bold.woff2) format("woff2"); }
 :root { --line: #1e131f; --cream: #fff4e2; --sand: #ead9be; --plum: #33283f; --sun: #ffc832; --navy: #22305f; --ground: #b5553c; --bar: #3b2146; --cut: var(--bar); --display: "Dela Gothic One", "Arial Black", sans-serif; --body: "Atkinson Hyperlegible", "Segoe UI", sans-serif; --out: cubic-bezier(.2, .8, .3, 1); }
 * { box-sizing: border-box; min-width: 0; }
 html, body { height: 100%; }
