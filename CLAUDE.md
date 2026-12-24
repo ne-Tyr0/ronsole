@@ -20,3 +20,18 @@ Static Astro site of small games. See README.md for structure and the look.
 - `warm()` in `main.js` builds shapes ahead of time. Add new objects there or they stutter when they first appear.
 - `gl.js` renderer, `shapes.js` shape kit, `sound.js` plays the recordings, `main.js` screen and menus.
 - Don't push or publish without the owner's OK.
+
+## Roofed! (`src/games/roofed/`, code in `public/games/roofed/`)
+
+- One-tap volleyball on a 2D canvas, no libraries, no build step. Win a match, pick one of three rewards, train the team, play the next of 30 clubs (three stars each). Practice earns slowly between matches.
+- The owner approved the match feel, the players' style and the colours. Don't change timing, shots, or how players move and look without asking.
+- `match.js` ball, players and referee; `play.js` clubs, the timing ring, rewards and money; `play-ui.js` screens, input and the loop; `scene.js` the painted places; `arcade.js` the figures; `balls.js`, `sound.js`, `core.js` (save, `roofed.league`).
+- After changing clubs, prices or ring timing run `node docs/roofed/balance.cjs grid`: doing nothing must never win, and reading the defence must beat smashing every ball.
+- Upgrades happen only between matches. Nothing but the score and the pause button is on screen during a rally.
+- Figures: one outline round the whole body, no lines inside, depth by tone. They are drawn from a sheet of ready-made parts (`doll` in `arcade.js`), three times faster than stroking them. `G.Arc.slow = 1` in the console switches to the slow way, to compare.
+- The canvas gets softer by itself on slow machines and goes back if that didn't help. Check speed at a full 1920x970 window, not only at phone size.
+- Signs are painted into the scenery, so the title font must load first; the game waits up to 1.2 s and repaints if it is late. Fonts (Dela Gothic One, Atkinson Hyperlegible, both OFL) come from Google Fonts.
+- Layouts: phone, wide window, and a phone held sideways (`max-height: 560px`). Check all three.
+- Sound: made from scratch by `docs/roofed/sound/make_audio.py`, not recorded. The short ones are joined in `audio/hits.bin`, cut positions in `PACK` (`docs/roofed/sound/pack.py` makes both).
+- All players and clubs are invented. Don't add real athletes, or names that play on theirs.
+- Cartridge: `node docs/roofed/cart/build.cjs`, then `python tools/ink.py roofed`.
