@@ -157,14 +157,14 @@ body { min-height: 100dvh; line-height: 1.5; overflow-x: clip; }
 .part .h { fill: none; stroke: #17171a; stroke-width: 1.3; }
 
 /* A game filling the window */
-.stage { display: flex; flex-direction: column; height: 100dvh; min-height: 420px; background: var(--bar); }
-.bar { flex: none; padding: 7px 14px; }
-.bar a { display: block; width: 122px; transition: transform 100ms ease-out; }
-@media (hover: hover) { .bar a:hover { transform: rotate(-3deg) scale(1.06); } }
-.bar a:active { transform: scale(0.96); }
-.bar a:focus-visible { outline-color: #fff; box-shadow: 0 0 0 7px #161616; }
-@media (max-height: 520px) { .bar { padding: 4px 12px; } .bar a { width: 92px; } }
-.view { position: relative; flex: 1; min-height: 0; }
+.stage { position: relative; height: 100dvh; min-height: 320px; background: var(--bar); }
+.home-button { position: absolute; z-index: 1; left: calc(14px + env(safe-area-inset-left)); top: calc(10px + env(safe-area-inset-top)); width: 122px; transition: transform 100ms ease-out; }
+.home-button::after { content: ''; position: absolute; inset: -8px; } /* easier to hit */
+@media (hover: hover) { .home-button:hover { transform: rotate(-3deg) scale(1.06); } }
+.home-button:active { transform: scale(0.96); }
+.home-button:focus-visible { outline-color: #fff; box-shadow: 0 0 0 7px #161616; }
+@media (max-width: 699px), (max-height: 560px) { .home-button { width: 96px; left: calc(12px + env(safe-area-inset-left)); } }
+.view { position: relative; height: 100%; }
 .view iframe { display: block; width: 100%; height: 100%; border: 0; }
 .stage-react { height: 100%; overflow: auto; color: #17171a; }
 /* Hides the game until it has loaded */

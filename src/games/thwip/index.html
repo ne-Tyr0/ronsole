@@ -110,6 +110,8 @@
   .about .facts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .fact { border: 1px solid var(--hair); padding: 2px 7px; white-space: nowrap; }
   @media (max-height: 640px) { .about { display: none; } h1 { margin-bottom: 14px; } }
+  /* too low for the words to go under the way home in the corner, so they go beside it */
+  @media (max-height: 560px) { .panel.menu { padding-left: 128px; } }
 
   /* ---- level grid ------------------------------------------------------
    * Sized so a five-map unlock block lands as one row of five rather than

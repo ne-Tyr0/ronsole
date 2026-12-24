@@ -8668,8 +8668,9 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
     if (mode.scoring === 'medals') drawParBar(ctx, view, world, t, ui.ace);
 
     /* ---- top left: where am I ------------------------------------------ */
-    hudText(ctx, world.level.name, 20, 40, 22, P.ink);
-    hudText(ctx, 'BEST ' + (ui.best ? M.fmtTime(ui.best) : '--:--.--'), 20, 60, 11, HUD_DIM);
+    // below the way home, which floats in the corner
+    hudText(ctx, world.level.name, 20, 82, 22, P.ink);
+    hudText(ctx, 'BEST ' + (ui.best ? M.fmtTime(ui.best) : '--:--.--'), 20, 102, 11, HUD_DIM);
 
     /* ---- top right: whatever this mode actually scores you on ---------- */
     if (mode.scoring === 'grade') {

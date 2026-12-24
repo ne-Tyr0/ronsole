@@ -57,7 +57,7 @@ export class Signs {
   quad() { return this.mesh('quad', () => { const t = new Toy(); t.add({ p: [-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0], n: [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], i: [0, 1, 2, 0, 2, 3] }, '#ffffff'); return t; }); }
   nail() { return this.mesh('nail', () => new Toy().add(ball(1, 12, 1, .6), '#9a9aa4', undefined, undefined, .9)); }
   cap(w, seed) { return this.mesh(`c${w}|${seed}`, () => { const r = seeded(seed * 31 + w), n = max(4, round(w / 22)), p = [[-w / 2 + 2, -2], [w / 2 - 2, -2]]; for (let k = n; k >= 0; k--) p.push([mix(-w / 2 - 1, w / 2 + 1, k / n), (k === 0 || k === n ? 3 : 7 + r() * 6)]); return new Toy().add(slab(p, THICK + 7, 3), '#ffffff', undefined, undefined, .25); }); }
-  chain() { return this.mesh('chain', () => { const t = new Toy(); for (let k = 0; k < 9; k++) t.add(ring(4.2, 1.35, 16, 8), '#6d6a72', [0, k * 6.3 + 4, 0], [0, k % 2 ? PI / 2 : .25, 0], .9, [.78, 1.12, 1]); return t; }); }
+  chain() { return this.mesh('chain', () => { const t = new Toy(); for (let k = 0; k < 16; k++) t.add(ring(4.2, 1.35, 16, 8), '#6d6a72', [0, k * 6.3 + 4, 0], [0, k % 2 ? PI / 2 : .25, 0], .9, [.78, 1.12, 1]); return t; }); }
   slice() { return this.mesh('slice', () => { const N = 64, p = []; for (let k = 0; k < N; k++) { const a = k / N * PI * 2, r = 1 + .013 * sin(a * 5 + 1) + .01 * sin(a * 11); p.push([cos(a) * r, sin(a) * r]); } return new Toy().add(slab(p, .16, .035), '#ffffff'); }); }
   post(h) { return this.mesh(`post${h}`, () => new Toy().add(can(8.5, h, 8, 16, 2.5), '#ffffff')); }
 
@@ -144,7 +144,7 @@ export class Signs {
       const flip = m.turn ? (1 - m.turn) * PI : 0, ry = flip > PI / 2 ? flip - PI : flip, r = m.r * m.show * (1 + .1 * m.pop); S.put(this.slice(), { x: m.x - W / 2, y: H / 2 - m.y, z: 20, size: [r, r, r], rot: [0, ry, 0], pat: 11, board: [2, 2, .3, 0], face: .08, ink: m.ink, pen: BURNT }); const q = r * .16; S.put(this.quad(), { x: m.x - W / 2 + q * .35, y: H / 2 - m.y - q, z: -r - 4, size: [(r * 2 * max(.1, cos(ry)) + q * 2), r * 2 + q * 2, 1], pat: 12, board: [r * 2 * max(.1, cos(ry)), r * 2, q, r * max(.1, cos(ry))], alpha: .62 });
     }
     if (h.ink && h.y > -H) { // the score, on two chains
-      const py = H / 2 + 26 - top, cx = -W / 2 + side + h.w / 2, arm = h.w / 2 - 17, one = h.broken ? 1 : 0, a = h.swing.a, len = 26 + (big ? 19 : 14) + h.h / 2, at = { x: cx - (one ? arm : 0), y: py + h.y, rz: a, rx: h.tip.a * .5, lift: 1.5 };
+      const py = H / 2 + 26 - top, cx = -W / 2 + side + h.w / 2, arm = h.w / 2 - 17, one = h.broken ? 1 : 0, a = h.swing.a, len = 26 + (big ? 58 : 50) + h.h / 2, at = { x: cx - (one ? arm : 0), y: py + h.y, rz: a, rx: h.tip.a * .5, lift: 1.5 };
       const P = { mesh: this.plankMesh(h.w, h.h, 6, 0), w: h.w, h: h.h, seed: 6, arrow: 0, x: one ? arm : 0, y: -len, z: 0, tilt: 0, wob: { a: 0 }, push: { a: 0 }, ink: h.ink, snow: true, nails: [[-arm, h.h / 2 - 7], [arm, h.h / 2 - 7]] }; this.putPlank(P, at); const M = spin([at.rx, 0, a]);
       for (const k of one ? [-1] : [-1, 1]) { const q = [P.x + k * arm, -len + h.h / 2 - 7, 2]; S.put(this.chain(), { x: at.x + M[0] * q[0] + M[3] * q[1], y: at.y + M[1] * q[0] + M[4] * q[1], z: 4, rot: [at.rx, 0, a * (one ? .25 : 1)] }); }
     }

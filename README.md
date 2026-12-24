@@ -68,7 +68,8 @@ design/             the vibe test the look came from
 - The address changes to the game's own page, `/play/<slug>/`. A shared link or a refresh opens that page without the show.
 - A game's `blurb` shows on hover, and always on touch screens. Keep it under 60 characters.
 - The dots behind everything ripple from the cartridge under the pointer (`src/scripts/field.js`).
-- The wordmark sits in the same strip at the top of every game and goes home. Games use all four corners, so it never floats over them.
+- The wordmark floats in the top left corner of every game and goes home. There is no bar. Games keep that corner free: 150 by 52 px,
+  or 120 by 44 px in windows under 700 wide or 560 high. What a game had there sits under it or beside it.
 - The loose parts you can throw live on the 404 page.
 - One typeface for the site: Archivo.
 

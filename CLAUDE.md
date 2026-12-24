@@ -5,6 +5,7 @@ Static Astro site of small games. See README.md for structure and the look.
 - A new game is a folder in `src/games/`; don't add per-game pages or lists.
 - Keep a supplied game's behaviour and art unchanged unless asked.
 - Run `npm run build` after adding a game.
+- The way home floats in the top left corner of every game: nothing of the game goes there (sizes under Look in README.md).
 - Speed rules for games are under Speed in README.md: name every code file in the page, serve fonts from the game's folder.
 
 ## Earth Is Full (`src/games/earth-is-full/`, code in `public/games/earth-is-full/`)

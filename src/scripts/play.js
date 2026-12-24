@@ -9,11 +9,16 @@ const games = new Map([...home.querySelectorAll('.game[data-embed]')].map((game)
 const blank = document.getElementById('stage');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const homeTitle = document.title;
-const BACK = 2.4; // closing is the opening played backwards, this much faster
+const BACK = 1.7; // closing is the opening played backwards, this much faster
 let show = null, launches = 0;
 
 const move = (x, y) => `translate(${x}px, ${y}px)`;
 const SOFT = 'cubic-bezier(0.16, 1, 0.3, 1)', IN = 'cubic-bezier(0.7, 0, 1, 0.5)', LEAVE = 'cubic-bezier(0.5, 0, 0.9, 0.4)', GROW = 'cubic-bezier(0.7, 0, 0.2, 1)';
+
+// The steps below were timed for a fast show. This is how long they really take: the bite a third longer, and the fall
+// into the screen more than twice as long. The game's files arrive in the meantime.
+const DIVE = 790;
+const slow = (at) => (at <= DIVE ? at * 1.35 : DIVE * 1.35 + (at - DIVE) * 2.3);
 
 // What happens when, in milliseconds. `ease` on a step is how the next step is reached.
 // The cartridge hardly moves. The machine comes up from below, crouches, lunges and bites it. Then we fall into the screen.
@@ -121,14 +126,15 @@ function open(game, { push = true, instant = false } = {}) {
   home.inert = true;
   document.title = `${game.dataset.title} · ${homeTitle}`;
 
-  const rate = launches > 1 ? 1.7 : 1; // the second time on, get on with it
+  const rate = launches > 1 ? 1.25 : 1; // the second time on, get on with it
   const quick = calm.matches;
-  const T = quick ? 150 : bite.time;
+  const when = quick ? (at) => at : slow;
+  const T = when(quick ? 150 : bite.time);
   const parts = { cart: [cart], machine: [back, front], stage: [stage], rig: [rig], cover: [cover], header: [header], shade: cart.querySelectorAll('.shade') };
   const anims = [];
   // Every animation lasts as long as the whole show, so the lot can be skipped or played backwards as one
   const step = (who, steps) => {
-    const frames = steps.map(({ at, ease, ...props }) => ({ offset: at / T, easing: ease ?? 'linear', ...props }));
+    const frames = steps.map(({ at, ease, ...props }) => ({ offset: when(at) / T, easing: ease ?? 'linear', ...props }));
     if (frames[0].offset > 0) frames.unshift({ ...frames[0], offset: 0, easing: 'linear' });
     if (frames.at(-1).offset < 1) frames.push({ ...frames.at(-1), offset: 1 });
     for (const el of parts[who] ?? [who]) anims.push(el.animate(frames, { duration: T, fill: 'both' }));
@@ -202,8 +208,12 @@ function close({ push = false, instant = false } = {}) {
   setTimeout(() => {
     if (show !== me) return;
     frame?.remove();
-    me.anims.forEach((a) => { a.updatePlaybackRate(-BACK); a.play(); });
-    me.clock.finished.then(done).catch(() => {});
+    // Taking a big game down can cost a frame or two. Let that pass before anything moves.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (show !== me) return;
+      me.anims.forEach((a) => { a.updatePlaybackRate(-BACK); a.play(); });
+      me.clock.finished.then(done).catch(() => {});
+    }));
   }, frame ? 100 : 0);
 }
 
@@ -215,14 +225,14 @@ home.addEventListener('click', (e) => {
   if (!show) open(game);
 });
 addEventListener('click', (e) => {
-  if (!show || !plain(e) || !e.target.closest?.('.show .bar a')) return;
+  if (!show || !plain(e) || !e.target.closest?.('.show .home-button')) return;
   e.preventDefault();
   close({ push: true });
 });
 
 // A tap or a key skips to the game
 const skip = (e) => {
-  if (show?.phase !== 'opening' || e.repeat || e.target.closest?.('.bar a')) return;
+  if (show?.phase !== 'opening' || e.repeat || e.target.closest?.('.home-button')) return;
   show.anims.forEach((a) => a.finish());
 };
 addEventListener('pointerdown', skip);

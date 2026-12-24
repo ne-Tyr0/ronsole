@@ -1,13 +1,13 @@
 ---
-// A game filling the window, under the strip that holds the way home. The strip is painted like the game,
-// and it is a strip because games use every corner. Without a toy it is the blank that play.js fills in.
+// A game filling the window, with the way home floating in its top left corner. Games keep that corner free.
+// Without a toy it is the blank that play.js fills in.
 import ReactToy from './ReactToy.jsx';
 import Wordmark from './Wordmark.astro';
 import { base, site } from '../site.js';
 const { toy } = Astro.props;
 ---
 <div class="stage" style={toy && `--bar:${toy.bar ?? '#161616'}`}>
-  <nav class="bar"><a href={base} aria-label={`${site.name}, all games`}><Wordmark sticker /></a></nav>
+  <a class="home-button" href={base} aria-label={`${site.name}, all games`}><Wordmark sticker /></a>
   <div class="view">
     {toy?.html && <iframe src={`${base}embed/${toy.slug}.html`} title={toy.title} allow="fullscreen; autoplay; clipboard-write"></iframe>}
     {toy?.isReact && <div class="stage-react"><ReactToy slug={toy.slug} client:only="react" /></div>}
