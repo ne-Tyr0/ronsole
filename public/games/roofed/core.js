@@ -1,4 +1,4 @@
-/* Shared pieces: numbers, saving, a small built-in synth (used until the sound files are in), particles. */
+/* Shared pieces: numbers, saving, the sound switch, particles. */
 window.G = window.G || {};
 {
 const G = window.G;
@@ -26,47 +26,12 @@ G.fmt = n => {
 G.save = (k, v) => { try { localStorage.setItem('roofed.' + k, JSON.stringify(v)); } catch (e) { /* private window */ } };
 G.load = k => { try { return JSON.parse(localStorage.getItem('roofed.' + k)); } catch (e) { return null; } };
 
-/* ---- sound: every touch is a note, so a long rally plays itself a tune ---- */
-const SCALE = [0, 3, 5, 7, 10];
-const snd = G.snd = { on: G.load('sound') !== false, ac: null, last: 0 };
+/* ---- sound: only the switch lives here. sound.js plays the recordings and fills in note, chord and thump ---- */
+const snd = G.snd = { on: G.load('sound') !== false, ac: null, note() {}, chord() {}, thump() {} };
 snd.wake = () => {
   if (!snd.on) return;
-  try {
-    if (!snd.ac) {
-      const ac = snd.ac = new (window.AudioContext || window.webkitAudioContext)();
-      const comp = ac.createDynamicsCompressor(); snd.out = ac.createGain(); snd.out.gain.value = .5;
-      snd.out.connect(comp); comp.connect(ac.destination);
-      const len = ac.sampleRate * .25, b = snd.noise = ac.createBuffer(1, len, ac.sampleRate), d = b.getChannelData(0);
-      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    }
-    if (snd.ac.state === 'suspended') snd.ac.resume();
-  } catch (e) { snd.on = false; }
+  try { if (!snd.ac) snd.ac = new (window.AudioContext || window.webkitAudioContext)(); if (snd.ac.state === 'suspended') snd.ac.resume(); } catch (e) { snd.on = false; }
 };
-const live = () => snd.on && snd.ac && snd.ac.state === 'running';
-snd.note = (step, vol = .2, type = 'triangle', dur = .35) => {
-  if (!live()) return;
-  const ac = snd.ac, t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
-  const s = Math.max(0, Math.min(24, Math.round(step)));
-  o.type = type; o.frequency.value = 220 * Math.pow(2, (SCALE[s % 5] + 12 * Math.floor(s / 5)) / 12);
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .006); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
-  o.connect(g); g.connect(snd.out); o.start(t); o.stop(t + dur + .02);
-};
-snd.thump = (vol = .5, f = 150, noise = .3) => {
-  if (!live()) return;
-  const ac = snd.ac, t = ac.currentTime;
-  if (t - snd.last < .018) return; snd.last = t;
-  const o = ac.createOscillator(), g = ac.createGain();
-  o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * .35, t + .1);
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + .14);
-  o.connect(g); g.connect(snd.out); o.start(t); o.stop(t + .16);
-  if (noise > 0) {
-    const n = ac.createBufferSource(), ng = ac.createGain(), lp = ac.createBiquadFilter();
-    n.buffer = snd.noise; lp.type = 'bandpass'; lp.frequency.value = f * 9; lp.Q.value = .7;
-    ng.gain.setValueAtTime(vol * noise, t); ng.gain.exponentialRampToValueAtTime(.001, t + .07);
-    n.connect(lp); lp.connect(ng); ng.connect(snd.out); n.start(t); n.stop(t + .09);
-  }
-};
-snd.chord = (root = 5) => [0, 2, 4, 7].forEach((s, i) => setTimeout(() => snd.note(root + s, .16, 'triangle', .7), i * 55));
 
 /* ---- effects: floating numbers, bits, shake, hit-stop, impact flash ---- */
 G.Fx = class {

@@ -1,18 +1,22 @@
 /* SOUND. Plays the files in audio/. The short ones are all in hits.bin: MP3 files end to end, cut at PACK below. Hits have several takes that never repeat back to back, and move left and right with the ball.
-   Every touch in a rally also rings a soft kalimba note one step higher than the last, so a long rally plays a tune.
-   If a file is missing or blocked, core.js's small built-in synth carries on instead. */
+   Every touch in a rally also rings a cowbell one step higher than the last, so a long rally plays a tune.
+   Each song comes as a calm and a loud version of the same length. The menus play the calm one, a match swaps to the loud one at the same beat.
+   All of it is cut from real recordings: docs/roofed/sounds.md lists where each one comes from. Until a file has loaded the game is simply quiet. */
 {
-const G = window.G, S = G.snd, DIR = new URL('audio/', document.currentScript.src).href, old = { note: S.note, chord: S.chord, thump: S.thump, wake: S.wake };
+const G = window.G, S = G.snd, DIR = new URL('audio/', document.currentScript.src).href, old = { wake: S.wake };
 const TAKES = { spike: 5, smash: 3, serve: 3, set: 5, pass: 5, dig: 3, roof: 3, tip: 3, bounce: 5, floor: 3, wall: 3, net: 2, jump: 3, land: 4, dive: 3, squeak: 5, cheer: 3, aww: 2 };
 const ONCE = ['whistle-1', 'whistle-2', 'star-1', 'star-2', 'star-3', 'win-crowd', 'gasp', 'note', 'tap', 'coin', 'train', 'join', 'no', 'pick', 'unlock', 'win', 'lose', 'match-point', 'fire', 'swish'];
-const LOOP = { 'amb-hall': 16, 'amb-day': 16, 'amb-night': 16, 'amb-rain': 16, 'amb-sea': 16, 'amb-moon': 16, 'music-home': 45.7143, 'music-match': 36.9231 }, WRAP = .2;
+const LOOP = { 'amb-hall': 24, 'amb-day': 24, 'amb-night': 24, 'amb-rain': 24, 'amb-sea': 24, 'amb-moon': 24 }, WRAP = .2;
+/* the songs: name, seconds in one loop, and how many half steps the jingles move from F to sit in its key */
+const SONGS = [['Road 1', 107.52, 2], ['Road 2', 68, 2], ['Road 3', 106.6667, -3], ['Road 4', 88, -3], ['Cliff Road', 88, -2]], TUNED = new Set(['note', 'coin', 'train', 'join', 'star-1', 'star-2', 'star-3', 'pick', 'unlock', 'win', 'lose', 'match-point', 'no', 'fire']);
+SONGS.forEach((s, i) => { LOOP[`song-${i + 1}-chill`] = LOOP[`song-${i + 1}-fight`] = s[1]; });
 /* how loud each kind sits in the mix */
 const MIX = { spike: .95, smash: 1.05, serve: .9, set: 1.15, pass: 1.05, dig: 1, roof: 1.05, tip: 1, bounce: .75, floor: .9, wall: .8, jump: .4, land: .38, dive: .7, squeak: .5, cheer: .75, aww: .6, note: .5, tap: .6, coin: .6, train: .7, 'win-crowd': .8 };
 /* what is in hits.bin, in order: name and size in bytes */
-const PACK = 'note 16707, tap 3561, whistle-1 15768, spike-1 10760, spike-2 10760, smash-1 16081, serve-1 13264, set-1 10760, set-2 10760, pass-1 10760, pass-2 9508, floor-1 15455, jump-1 9821, land-1 11073, cheer-1 31105, aww-1 26410, aww-2 26410, bounce-1 10760, bounce-2 10760, bounce-3 10760, bounce-4 10760, bounce-5 10760, cheer-2 31105, cheer-3 31105, coin 17959, dig-1 11386, dig-2 11386, dig-3 11386, dive-1 16081, dive-2 16081, dive-3 16081, fire 17959, floor-2 15455, floor-3 15455, gasp 16394, join 29227, jump-2 9821, jump-3 9821, land-2 11073, land-3 11073, land-4 11073, lose 42373, match-point 22967, net-1 10447, net-2 10447, no 2622, pass-3 10760, pass-4 10760, pass-5 10760, pick 23906, roof-1 17959, roof-2 17959, roof-3 17959, serve-2 12012, serve-3 13264, set-3 10760, set-4 10760, set-5 10760, smash-2 16081, smash-3 16081, spike-3 10760, spike-4 10760, spike-5 10760, squeak-1 7943, squeak-2 8569, squeak-3 8882, squeak-4 8256, squeak-5 7630, star-1 22967, star-2 22967, star-3 22967, swish 6378, tip-1 9508, tip-2 9508, tip-3 9508, train 19837, unlock 33609, wall-1 8256, wall-2 8256, wall-3 8256, whistle-2 24532, win-crowd 62092, win 38930'.split(', ').map(e => e.split(' '));
+const PACK = 'note 7630, tap 3874, whistle-1 13577, spike-1 7317, spike-2 7317, smash-1 7004, serve-1 7317, set-1 5752, set-2 4500, pass-1 7004, pass-2 7004, floor-1 8569, jump-1 3561, land-1 3874, cheer-1 27662, aww-1 22967, aww-2 24219, bounce-1 8882, bounce-2 8882, bounce-3 8882, bounce-4 8882, bounce-5 8882, cheer-2 27662, cheer-3 27662, coin 11073, dig-1 5752, dig-2 4500, dig-3 4500, dive-1 8569, dive-2 8569, dive-3 8569, fire 21089, floor-2 8569, floor-3 7004, gasp 15768, join 16394, jump-2 3561, jump-3 3561, land-2 3874, land-3 3874, land-4 3874, lose 24219, match-point 14829, net-1 6065, net-2 6065, no 7317, pass-3 7004, pass-4 7004, pass-5 7004, pick 13264, roof-1 9821, roof-2 9821, roof-3 9821, serve-2 7317, serve-3 7317, set-3 4500, set-4 4500, set-5 4500, smash-2 8569, smash-3 8569, spike-3 7317, spike-4 7317, spike-5 7317, squeak-1 4187, squeak-2 6065, squeak-3 6065, squeak-4 6378, squeak-5 5439, star-1 9508, star-2 11073, star-3 17020, swish 4813, tip-1 3874, tip-2 3874, tip-3 3874, train 14516, unlock 26723, wall-1 3874, wall-2 3874, wall-3 3874, whistle-2 25158, win-crowd 62405, win 37991'.split(', ').map(e => e.split(' '));
 const names = [...ONCE, ...Object.keys(TAKES).flatMap(k => Array.from({ length: TAKES[k] }, (_, i) => `${k}-${i + 1}`))], buf = {}, wait = {}, lastTake = {};
 let bus = null, off = null, want = { music: '', bed: '' }, on = {}, muffled = false, lift = 0;
-S.music = G.load('music') !== false; S.ready = false; S.state = () => ({ files: Object.keys(buf).length, of: names.length, playing: Object.keys(on), ctx: S.ac ? S.ac.state : 'none' });
+S.music = G.load('music') !== false; { const q = G.load('song'); S.song = SONGS[q] ? +q : 2; /* Road 3, the fastest */ }; S.songName = () => SONGS[S.song][0]; S.ready = false; S.state = () => ({ files: Object.keys(buf).length, of: names.length, playing: Object.values(on).map(q => q.name), ctx: S.ac ? S.ac.state : 'none' });
 
 /* ---- files. decoded before the first tap where the browser allows it ---- */
 const decode = data => { if (!off) off = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 44100); return new Promise((ok, no) => { const p = off.decodeAudioData(data, ok, no); if (p && p.catch) p.catch(no); }); };
@@ -23,7 +27,7 @@ const keep = (name, data) => decode(data).then(b => { b.at = name in LOOP ? 0 : 
 const get = name => wait[name] || (wait[name] = fetch(`${DIR}${name}.mp3`).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).then(d => keep(name, d)).catch(() => { delete wait[name]; return null; }));
 /* the short sounds are decoded as they arrive, a few at a time, so the game never hitches */
 const unpack = async () => {
-  const r = await fetch(DIR + 'hits.bin'); if (!r.ok) throw Error(r.status); const all = new Uint8Array(PACK.reduce((n, e) => n + +e[1], 0)), rd = r.body && r.body.getReader(); let got = 0, at = 0, i = 0;
+  const size = PACK.reduce((n, e) => n + +e[1], 0), r = await fetch(`${DIR}hits.bin?${size}`); /* the size in the address keeps a browser from pairing an old pack with this list */ if (!r.ok) throw Error(r.status); const all = new Uint8Array(size), rd = r.body && r.body.getReader(); let got = 0, at = 0, i = 0;
   const cut = async () => { while (i < PACK.length && at + +PACK[i][1] <= got) { const [name, n] = PACK[i++], d = all.slice(at, at += +n).buffer; await keep(name, d); if (!S.ready && buf.note && buf['spike-1'] && buf['set-1'] && buf['pass-1']) S.ready = true; } };
   if (!rd) { all.set(new Uint8Array(await r.arrayBuffer()).subarray(0, all.length)); got = all.length; return cut(); }
   let busy = Promise.resolve(); for (;;) { const { done, value } = await rd.read(); if (done) break; all.set(value.subarray(0, all.length - got), got); got = Math.min(all.length, got + value.length); busy = busy.then(cut); } return busy;
@@ -45,22 +49,31 @@ for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) ad
 /* ---- one-shots ---- */
 G.sfx = (name, o = {}) => {
   if (!S.on || !bus || S.ac.state !== 'running') return false; const n = TAKES[name]; let id = name; if (n) { const have = []; for (let i = 1; i <= n; i++) if (buf[`${name}-${i}`] && i !== lastTake[name]) have.push(i); if (!have.length && buf[`${name}-${lastTake[name]}`]) have.push(lastTake[name]); if (!have.length) return false; const t = lastTake[name] = have[Math.random() * have.length | 0]; id = `${name}-${t}`; }
-  const b = buf[id]; if (!b) return false; const ac = S.ac, s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.playbackRate.value = (o.rate || 1) * (n ? .96 + Math.random() * .08 : 1); g.gain.value = (o.g == null ? 1 : o.g) * (MIX[name] || .8); s.connect(g);
+  const b = buf[id]; if (!b) return false; const ac = S.ac, s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.playbackRate.value = (o.rate || 1) * (TUNED.has(name) ? Math.pow(2, SONGS[S.song][2] / 12) : 1) * (n ? .96 + Math.random() * .08 : 1); g.gain.value = (o.g == null ? 1 : o.g) * (MIX[name] || .8); s.connect(g);
   if (o.pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = o.pan; g.connect(p); p.connect(bus.sfx); } else g.connect(bus.sfx); s.start(ac.currentTime + (o.delay || 0), b.at); return true;
 };
-/* F major pentatonic, the same key as the music. the file is an F5 */
+/* F major pentatonic, the same key as the music. the file is an F5. a cowbell gets shrill, so it stops climbing two octaves up */
 const FIVE = [0, 2, 4, 7, 9], semi = k => { k = Math.max(0, Math.round(k)); return 65 + 12 * Math.floor(k / 5) + FIVE[k % 5]; };
-S.note = (step, vol = .2) => { if (buf.note && bus) G.sfx('note', { rate: Math.pow(2, (Math.min(101, semi(step)) - 77) / 12), g: vol * 4 }); else old.note(step, vol); };
-S.chord = (root = 5) => { if (buf.note && bus) [0, 2, 4, 5].forEach((q, i) => G.sfx('note', { rate: Math.pow(2, (Math.min(101, semi(root + q)) - 77) / 12), g: .62, delay: i * .07 })); else old.chord(root); };
-S.thump = (...a) => { if (!S.ready) old.thump(...a); };
+S.note = (step, vol = .2) => { if (buf.note && bus) G.sfx('note', { rate: Math.pow(2, (Math.min(89, semi(step)) - 77) / 12), g: vol * 4 }); };
+S.chord = (root = 5) => { if (buf.note && bus) [0, 2, 4, 5].forEach((q, i) => G.sfx('note', { rate: Math.pow(2, (Math.min(89, semi(root + q)) - 77) / 12), g: .62, delay: i * .07 })); };
 
 /* ---- loops: music, the place, the crowd ---- */
-const start = (kind, name, g, to) => { const ac = S.ac, s = ac.createBufferSource(), v = ac.createGain(); s.buffer = buf[name]; s.loop = true; s.loopStart = WRAP; s.loopEnd = WRAP + LOOP[name]; v.gain.value = 0; s.connect(v); v.connect(to); s.start(0, WRAP); on[kind] = { name, s, v }; ease(v.gain, g, 1.4); };
-const stop = kind => { const q = on[kind]; if (!q) return; delete on[kind]; ease(q.v.gain, 0, .7); q.s.stop(S.ac.currentTime + 1.6); };
-const VOL = { 'music-home': .5, 'music-match': .34, 'amb-hall': .3, 'amb-rain': .5, 'amb-sea': .5, 'amb-day': .42, 'amb-night': .42, 'amb-moon': .42 };
-const swap = (kind, name, to) => { if ((on[kind] ? on[kind].name : '') === name) return; if (!name) return stop(kind); get(name).then(b => { if (!b || !bus || !S.on || want[kind] !== name || (on[kind] && on[kind].name === name)) return; stop(kind); start(kind, name, VOL[name] || .4, to); }); };
-function play() { if (!bus || !S.on || location.protocol === 'file:') return; if (S.ac.state !== 'running') return; swap('music', S.music ? want.music : '', bus.music); swap('bed', want.bed, bus.bed); if (!on.crowd) { want.crowd = 'amb-hall'; swap('crowd', 'amb-hall', bus.crowd); } }
-G.tune = name => { want.music = name ? 'music-' + name : ''; play(); };
+const songFile = () => want.music ? `song-${S.song + 1}-${want.music === 'match' ? 'fight' : 'chill'}` : '', due = kind => kind === 'music' ? (S.music ? songFile() : '') : want[kind] || '';
+const start = (kind, name, g, to, pos = 0, t = 1.4) => { const ac = S.ac, s = ac.createBufferSource(), v = ac.createGain(); s.buffer = buf[name]; s.loop = true; s.loopStart = WRAP; s.loopEnd = WRAP + LOOP[name]; v.gain.value = 0; s.connect(v); v.connect(to); s.start(0, WRAP + pos); on[kind] = { name, s, v, t0: ac.currentTime - pos }; ease(v.gain, g, t); };
+const stop = (kind, t = .7) => { const q = on[kind]; if (!q) return; delete on[kind]; ease(q.v.gain, 0, t); q.s.stop(S.ac.currentTime + t * 2 + .2); };
+const VOL = { chill: .42, fight: .42, 'amb-hall': .3, 'amb-rain': .5, 'amb-sea': .5, 'amb-day': .42, 'amb-night': .42, 'amb-moon': .42 };
+const swap = (kind, to) => {
+  const name = due(kind); if ((on[kind] ? on[kind].name : '') === name) return; if (!name) return stop(kind);
+  get(name).then(b => {
+    if (!b || !bus || !S.on || due(kind) !== name || (on[kind] && on[kind].name === name)) return; const q = on[kind], pair = q && kind === 'music' && q.name.slice(0, 6) === name.slice(0, 6), pos = pair ? (S.ac.currentTime - q.t0) % LOOP[name] : 0, loud = name.endsWith('fight');
+    stop(kind, pair ? (loud ? .15 : .9) : .7); start(kind, name, VOL[name.slice(7)] || VOL[name] || .4, to, pos, pair ? (loud ? .1 : .9) : 1.4);
+    /* the other half of the pair comes in quietly behind, and songs no longer in use give their memory back */
+    if (kind === 'music') { get(name.slice(0, 7) + (loud ? 'chill' : 'fight')); for (const k of Object.keys(buf)) if (k.startsWith('song-') && k.slice(0, 6) !== name.slice(0, 6)) { delete buf[k]; delete wait[k]; } }
+  });
+};
+function play() { if (!bus || !S.on || location.protocol === 'file:') return; if (S.ac.state !== 'running') return; swap('music', bus.music); swap('bed', bus.bed); want.crowd = 'amb-hall'; swap('crowd', bus.crowd); }
+G.tune = name => { want.music = name || ''; play(); };
+S.nextSong = () => { S.song = (S.song + 1) % SONGS.length; G.save('song', S.song); play(); return S.songName(); };
 G.bed = name => { want.bed = name === 'amb-hall' ? '' : name || ''; play(); };
 /* the stands get louder as a rally goes on */
 G.crowd = v => { if (!bus || Math.abs(v - lift) < .03) return; lift = v; ease(bus.crowd.gain, v, .5); };

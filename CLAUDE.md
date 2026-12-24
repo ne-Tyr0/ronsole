@@ -32,7 +32,8 @@ Static Astro site of small games. See README.md for structure and the look.
 - The canvas gets softer by itself on slow machines and goes back if that didn't help. Check speed at a full 1920x970 window, not only at phone size.
 - Signs are painted into the scenery, so the title font must load first; the game waits up to 1.2 s and repaints if it is late. Fonts (Dela Gothic One, Atkinson Hyperlegible, both OFL) come from Google Fonts.
 - Layouts: phone, wide window, and a phone held sideways (`max-height: 560px`). Check all three.
-- Sound: made from scratch by `docs/roofed/sound/make_audio.py`, not recorded. The short ones are joined in `audio/hits.bin`, cut positions in `PACK` (`docs/roofed/sound/pack.py` makes both).
+- Music: five Komiku songs (CC0), each a calm and a loud version that must keep the same length and line up on the beat. Menus play calm, matches play loud. `SONGS` in `sound.js`.
+- Sound effects and jingles: real recordings only, no tone generators. `docs/roofed/sounds.md` lists sources, licences and how to rebuild. `docs/roofed/sound/cut_audio.py` cuts them, `pack.py` joins the short ones in `audio/hits.bin` and prints their cut positions (`PACK` in `sound.js`). Ask the owner before downloading new ones.
 - All players and clubs are invented. Don't add real athletes, or names that play on theirs.
 - Cartridge: `node docs/roofed/cart/build.cjs`, then `python tools/ink.py roofed`.
 
