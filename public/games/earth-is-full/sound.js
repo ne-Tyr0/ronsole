@@ -33,19 +33,31 @@ export class Sound {
     }).catch(() => { delete this.packs[id]; });
   }
   ready(i) { const id = SONGS[i % SONGS.length].id; this.load(id); for (const k in this.packs) if (!['common', 'earth', id, this.song.id].includes(k)) delete this.packs[k]; }
+  // Opening the sound device can hold up the whole page, sometimes for over a second. So it happens before the first tap, and in the
+  // background where the browser can: made without a device first, then given the speakers. Nothing is played before the tap. (Don't suspend() it here: with the speakers still on their way it can stay silent.)
+  ahead() {
+    const free = !!window.AudioContext?.prototype.setSinkId, go = () => {
+      if (this.x || !this.build(null, free ? { sinkId: { type: 'none' } } : undefined)) return;
+      if (free) this.made.setSinkId('').catch(() => {}); setTimeout(() => { if (!this.x) this.echo(); }, 60);
+    };
+    if (free) go(); else (navigator.mediaDevices?.enumerateDevices?.() || Promise.resolve()).catch(() => {}).then(go); // looking for the device first makes opening it quicker
+  }
+  build(x, how) {
+    const A = window.AudioContext || window.webkitAudioContext; if (!x && !A) return; x = this.made = x || new A(how); const g = (v, to) => { const n = x.createGain(); n.gain.value = v; n.connect(to); return n; };
+    const c = x.createDynamicsCompressor(); c.threshold.value = -12; c.ratio.value = 4; c.attack.value = .004; c.release.value = .2; c.connect(g(.7, x.destination)); this.master = g(this.on ? 1 : 0, c); this.dry = g(.95, this.master); this.back = g(1, this.master);
+    this.room = x.createConvolver(); this.wet = g(.2, this.room); this.room.connect(g(1, this.master)); return x;
+  }
   wake(x) {
     if (!this.x) {
-      const A = window.AudioContext || window.webkitAudioContext; if (!x && !A) return; x = this.x = x || new A(); const g = (v, to) => { const n = x.createGain(); n.gain.value = v; n.connect(to); return n; };
-      const c = x.createDynamicsCompressor(); c.threshold.value = -12; c.ratio.value = 4; c.attack.value = .004; c.release.value = .2; c.connect(g(.7, x.destination)); this.master = g(this.on ? 1 : 0, c); this.dry = g(.95, this.master); this.back = g(1, this.master);
-      this.room = x.createConvolver(); this.wet = g(.2, this.room); this.room.connect(g(1, this.master)); this.place();
-    }
-    if (this.x.state === 'suspended') this.x.resume?.();
+      if (!this.made && !this.build(x)) return; this.x = this.made; this.master.gain.value = this.on ? 1 : 0; if (this.heard !== this.song) this.echo(); this.air(); this.x.resume?.()?.catch?.(() => {});
+    } else if (this.x.state === 'suspended') this.x.resume?.();
   }
   mute(on) { this.on = on; if (this.x) this.master.gain.setTargetAtTime(on ? 1 : 0, this.x.currentTime, .02); }
   // How the place echoes, and its background.
-  place() {
-    const x = this.x, S = this.song, r = x.sampleRate, n = floor(r * S.far), b = x.createBuffer(2, n, r); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let q = 0; for (let k = 0; k < n; k++) { const t = k / n; q += ((random() * 2 - 1) - q) * (.62 - .5 * t); d[k] = q * (1 - t) ** 3.2 * min(1, k / (r * .012)); } }
-    this.room.buffer = b; this.wet.gain.value = S.wet * 2.2; this.air();
+  place() { this.echo(); this.air(); }
+  echo() {
+    const x = this.made, S = this.heard = this.song, r = x.sampleRate, n = floor(r * S.far), b = x.createBuffer(2, n, r); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let q = 0; for (let k = 0; k < n; k++) { const t = k / n; q += ((random() * 2 - 1) - q) * (.62 - .5 * t); d[k] = q * (1 - t) ** 3.2 * min(1, k / (r * .012)); } }
+    this.room.buffer = b; this.wet.gain.value = S.wet * 2.2;
   }
   air() {
     const x = this.x, p = this.packs[this.song.id], t = x.currentTime; if (this.sky?.id === this.song.id && this.sky.on) return;

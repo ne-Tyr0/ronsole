@@ -93,9 +93,9 @@ export class Stage {
   }
   begin(n) { return this.made[n] ||= this.start(VS, only(n)); }
   look(n) { return this.looks[n] ||= this.ready(this.begin(n)); }
-  // Get the looks of the places ahead ready, one at a time, without holding up the game. One that is needed sooner is made on the spot.
+  // Get the looks of the places ahead ready, one at a time, and none while busy() says someone is playing. One that is needed sooner is made on the spot.
   later(todo = [7, 3, 2, 8, 4, 5, 6]) {
-    const g = this.g, side = g.getExtension('KHR_parallel_shader_compile'), n = todo.find((k) => !this.looks[k]); if (n === undefined || this.lost) return; const p = this.begin(n), t = performance.now();
+    const g = this.g, side = g.getExtension('KHR_parallel_shader_compile'), n = todo.find((k) => !this.looks[k]); if (n === undefined || this.lost) return; if (this.busy?.()) return setTimeout(() => this.later(todo), 200); const p = this.begin(n), t = performance.now();
     const wait = () => { if (this.lost) return; if (side ? !g.getProgramParameter(p, side.COMPLETION_STATUS_KHR) : performance.now() - t < 500) return setTimeout(wait, 60); this.look(n); this.later(todo); }; setTimeout(wait, 60);
   }
   start(vs, fs) {

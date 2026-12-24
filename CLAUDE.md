@@ -20,7 +20,8 @@ Static Astro site of small games. See README.md for structure and the look.
 - Keep the whole game under 2 MB (it is 1.9).
 - No menus during play: a full place moves on by itself, and upgrades are objects you launch into.
 - `warm()` in `main.js` builds shapes ahead of time. Add new objects there or they stutter when they first appear.
-- In `gl.js` each look (`pat`) is its own small shader. Don't merge them: as one shader the first visit took over 4 seconds. The constructor starts the ones the first screen needs, `later()` gets the rest ready from the first launch on (not before: leaving the game while it works is slow). A new `pat` goes in one of those two lists.
+- In `gl.js` each look (`pat`) is its own small shader. Don't merge them: as one shader the first visit took over 4 seconds. The constructor starts the ones the first screen needs, `later()` gets the rest ready while nobody is playing: before the first tap, when a place is full, after a crash. Never during play, it stutters. A new `pat` goes in one of those two lists.
+- Opening the sound device can freeze the page for over a second, so `sound.ahead()` does it before the first tap. The tap only switches it on. Don't create an AudioContext in the tap.
 - `gl.js` renderer, `shapes.js` shape kit, `sound.js` plays the recordings, `main.js` screen and menus.
 - Don't push or publish without the owner's OK.
 
