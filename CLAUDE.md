@@ -35,3 +35,12 @@ Static Astro site of small games. See README.md for structure and the look.
 - Sound: made from scratch by `docs/roofed/sound/make_audio.py`, not recorded. The short ones are joined in `audio/hits.bin`, cut positions in `PACK` (`docs/roofed/sound/pack.py` makes both).
 - All players and clubs are invented. Don't add real athletes, or names that play on theirs.
 - Cartridge: `node docs/roofed/cart/build.cjs`, then `python tools/ink.py roofed`.
+
+## Stop at Ten (`src/games/stop-at-ten/`, code in `public/games/stop-at-ten/`)
+
+- Ten rounds: stop a hidden clock at ten seconds while it cheats. `tricks.js` holds the ten tricks and everything the clock says, `main.js` runs the rounds and moves the stopwatch, `sound.js` plays the cuts.
+- Every trick must work with the sound off, by touch and by keyboard. In the runaway-button rounds the button shows a letter to press when you play by keyboard.
+- Round 9 tells the truth on purpose. It is left out of the average at the end.
+- Pressing counts on the way down, not on release.
+- The stopwatch is the one on the cartridge. The clock talks in short, dry lines.
+- Sounds are real recordings: `docs/stop-at-ten/sounds.md`.

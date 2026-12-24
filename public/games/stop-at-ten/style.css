@@ -1,0 +1,80 @@
+@font-face { font-family: Archivo; src: url(archivo.woff2) format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: block; }
+:root { --ink: #16181d; --blue: #2547d0; --yellow: #ffd13f; --red: #e33b2e; --paper: #fffdf4; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body { background: var(--yellow); color: var(--ink); font-family: Archivo, 'Arial Black', sans-serif; font-stretch: 125%; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+main { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 3vw; padding: 0 4vw 0 5vw; }
+
+/* What the clock says */
+#words { min-width: 0; }
+h1 { margin: 0; font-weight: 900; font-size: clamp(34px, min(6vw, 12vh), 110px); line-height: 1; letter-spacing: -0.02em; text-wrap: balance; }
+#sub { margin: 0.9em 0 0; font-weight: 600; font-stretch: 100%; font-size: clamp(17px, min(1.8vw, 3.4vh), 28px); line-height: 1.35; max-width: 27em; min-height: 1.35em; }
+#sub span { display: block; text-wrap: balance; } #sub span + span { margin-top: 0.6em; }
+.shout h1 { font-size: clamp(60px, min(13vw, 26vh), 240px); white-space: nowrap; }
+.shout.long h1 { font-size: clamp(44px, min(8vw, 16vh), 150px); white-space: normal; }
+h1.in { animation: in 260ms cubic-bezier(0.2, 0.8, 0.3, 1); }
+h1.pop { animation: pop 200ms cubic-bezier(0.2, 1.5, 0.4, 1); transform-origin: left center; }
+@keyframes in { from { opacity: 0; translate: 0 12px; } }
+@keyframes pop { from { scale: 0.75; } }
+#quiz { display: flex; gap: 14px; margin-top: 18px; }
+#quiz[hidden] { display: none; }
+#quiz button { font: inherit; font-weight: 900; font-size: clamp(24px, min(3vw, 6vh), 48px); min-width: 2.3em; min-height: 56px; padding: 0.3em 0.4em; color: var(--ink); background: var(--paper); border: 4px solid var(--ink); border-radius: 10px; box-shadow: 0 6px 0 var(--ink); cursor: pointer; }
+#quiz button:active { translate: 0 5px; box-shadow: 0 1px 0 var(--ink); }
+#quiz.no { animation: no 260ms; }
+@keyframes no { 25% { translate: -10px; } 75% { translate: 10px; } }
+
+/* The stopwatch: 236 x 268 units, with the middle of the dial at 118, 150 */
+#watch { position: relative; height: min(96vh, 62vw * 268 / 236); height: min(96dvh, 62vw * 268 / 236); aspect-ratio: 236 / 268; transform-origin: 50% 55.97%; transition: scale 420ms cubic-bezier(0.3, 1.3, 0.5, 1); }
+.small #watch { scale: 0.78; }
+#watch svg { display: block; width: 100%; height: 100%; overflow: visible; }
+#watch > svg, #orbit { position: absolute; inset: 0; }
+#orbit { transform-origin: 50% 55.97%; pointer-events: none; transition: transform 500ms cubic-bezier(0.3, 1.2, 0.5, 1); }
+.running #orbit { transition: none; }
+#watch > svg { pointer-events: none; }
+#push { position: absolute; left: 31.36%; top: 0; width: 37.28%; height: 20.9%; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; touch-action: none; outline: none; }
+#push .cap { transition: transform 120ms; }
+#push:active .cap, .locked #push .cap { transform: translateY(7px); }
+#push.down .cap { animation: down 200ms; }
+@keyframes down { 35% { transform: translateY(9px); } }
+#push:focus-visible .edge { stroke: #fff; stroke-width: 5; }
+#label { font: 900 14.5px Archivo, sans-serif; font-stretch: 112%; text-anchor: middle; fill: #fff; }
+.locked #push .red { fill: #8f97a8; } .locked #push .shine { fill: #c9ced8; }
+#numbers text { font: 800 11px Archivo, sans-serif; font-stretch: 112%; text-anchor: middle; fill: var(--ink); }
+#numbers text.lit { fill: var(--red); font-size: 15px; font-weight: 900; }
+#hand { transition: opacity 160ms; }
+#hand.sweep { transition: transform 700ms cubic-bezier(0.3, 1.25, 0.5, 1); }
+#hand.away { opacity: 0; }
+#pins path { stroke: var(--ink); stroke-width: 3.4; stroke-linecap: butt; }
+#pins .now { stroke: var(--red); }
+#digits path { stroke: var(--yellow); stroke-width: 3.6; stroke-linecap: round; opacity: 0.09; }
+#digits path.on, #dot { opacity: 1; }
+#lid { transform-origin: 0 -34px; transition: transform 260ms cubic-bezier(0.5, 0, 0.3, 1.2); }
+.open #lid { transform: scaleY(0); }
+#lid text { font: 900 11.8px Archivo, sans-serif; font-stretch: 118%; text-anchor: middle; fill: #fff; }
+#count { font: 700 11px Archivo, sans-serif; font-stretch: 100%; text-anchor: middle; fill: var(--ink); }
+#body.left { animation: left 300ms; } #body.right { animation: right 300ms; }
+@keyframes left { 30% { transform: rotate(-1.6deg); } } @keyframes right { 30% { transform: rotate(1.6deg); } }
+#watch.shake { animation: shake 130ms 9; }
+@keyframes shake { 25% { transform: translate(-7px, 3px) rotate(-1.6deg); } 75% { transform: translate(7px, -3px) rotate(1.6deg); } }
+
+#dark { position: fixed; inset: 0; background: #0b0d14; opacity: 0; pointer-events: none; }
+#glow { position: fixed; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px; border-radius: 50%; background: var(--red); opacity: 0; pointer-events: none; }
+#glow.pulse { animation: glow 700ms; } @keyframes glow { 15% { opacity: 1; } }
+#sound { position: fixed; right: 10px; bottom: 10px; width: 48px; height: 48px; padding: 11px; border: 0; background: none; color: inherit; cursor: pointer; }
+#sound svg { display: block; width: 26px; height: 26px; } #sound[aria-pressed='true'] .off, #sound[aria-pressed='false'] .on { display: none; }
+#sound:focus-visible, #quiz button:focus-visible { outline: 4px solid var(--blue); outline-offset: 2px; }
+
+@media (max-aspect-ratio: 1/1) {
+  main { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); justify-items: center; align-items: center; gap: 12px; padding: 14px 20px max(14px, env(safe-area-inset-bottom)); }
+  #watch { height: min(62vh, 94vw * 268 / 236); height: min(62dvh, 94vw * 268 / 236); }
+  #words { width: 100%; max-width: 640px; text-align: center; }
+  h1 { font-size: clamp(28px, min(9.4vw, 6.4vh), 64px); } h1.pop { transform-origin: center; }
+  .shout h1 { font-size: clamp(56px, min(24vw, 15vh), 150px); }
+  .shout.long h1 { font-size: clamp(40px, min(15vw, 9vh), 100px); }
+  .end #watch { height: min(44vh, 94vw * 268 / 236); height: min(44dvh, 94vw * 268 / 236); }
+  #sub { margin: 0.6em auto 0; font-size: clamp(14px, min(4.4vw, 2.5vh), 24px); } #quiz { justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  h1.in, h1.pop, #watch.shake, #body.left, #body.right, #quiz.no { animation: none; }
+  #watch, #lid, #hand.sweep, #orbit { transition-duration: 1ms; }
+}

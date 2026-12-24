@@ -1,41 +1,44 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="open">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stop at Ten</title>
-<style>
-  body { margin: 0; min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 24px; padding: 24px; font-family: system-ui, sans-serif; text-align: center; color: #16181d; background: #fff; }
-  output { font-size: clamp(4rem, 20vw, 9rem); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
-  button { font: inherit; font-size: 1.25rem; font-weight: 700; min-width: 220px; padding: 18px 32px; border: 0; border-radius: 999px; background: #2547d0; color: #fff; cursor: pointer; }
-  button:active { transform: scale(0.97); }
-  p { margin: 0; max-width: 32ch; }
-</style>
+<link rel="preload" href="/games/stop-at-ten/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/games/stop-at-ten/style.css">
+<link rel="modulepreload" href="/games/stop-at-ten/tricks.js">
+<link rel="modulepreload" href="/games/stop-at-ten/sound.js">
 </head>
 <body>
-  <output id="time">10.00</output>
-  <button id="go" type="button">Start the clock</button>
-  <p id="note" role="status">Press start, count in your head, press stop at ten seconds.</p>
-<script>
-  const time = document.getElementById('time');
-  const go = document.getElementById('go');
-  const note = document.getElementById('note');
-  let started = null;
-  go.addEventListener('click', () => {
-    if (started === null) {
-      started = performance.now();
-      time.textContent = '??.??';
-      go.textContent = 'Stop the clock';
-      note.textContent = 'Counting. No peeking.';
-      return;
-    }
-    const seconds = (performance.now() - started) / 1000;
-    const off = Math.abs(seconds - 10);
-    started = null;
-    time.textContent = seconds.toFixed(2);
-    go.textContent = 'Try again';
-    note.textContent = off < 0.005 ? 'Exactly ten.' : `${off.toFixed(2)} seconds ${seconds > 10 ? 'late' : 'early'}.`;
-  });
-</script>
+<main>
+  <div id="words">
+    <h1 id="say" aria-live="polite">Stop at Ten</h1>
+    <p id="sub" aria-live="polite">Stop the clock after exactly ten seconds. Ten rounds. The clock will cheat.</p>
+    <div id="quiz" hidden></div>
+  </div>
+  <div id="watch">
+    <svg viewBox="-118 -150 236 268" aria-hidden="true"><g transform="rotate(-42)" stroke="#16181d" stroke-width="4" stroke-linejoin="round"><path d="M-12-122h24v22h-24z" fill="#aab1c0"/><rect x="-18" y="-130" width="36" height="13" rx="4" fill="#c9ced8"/></g><g transform="rotate(42)" stroke="#16181d" stroke-width="4" stroke-linejoin="round"><path d="M-12-122h24v22h-24z" fill="#aab1c0"/><rect x="-18" y="-130" width="36" height="13" rx="4" fill="#c9ced8"/></g></svg>
+    <div id="orbit">
+      <button id="push" type="button" aria-label="Start">
+        <svg viewBox="-44 -150 88 56" aria-hidden="true"><path d="M-17-122h34v28h-34z" fill="#c9ced8" stroke="#16181d" stroke-width="4"/><path d="M-15-120h7v26h-7z" fill="#fff"/><g class="cap"><rect class="red" x="-40" y="-147" width="80" height="29" rx="8" fill="#e33b2e"/><path class="shine" d="M-32-147h64a8 8 0 0 1 8 7h-80a8 8 0 0 1 8-7z" fill="#ff6a55"/><rect class="edge" x="-40" y="-147" width="80" height="29" rx="8" fill="none" stroke="#16181d" stroke-width="4"/><text id="label" y="-125.5">Start</text></g></svg>
+      </button>
+    </div>
+    <svg viewBox="-118 -150 236 268" aria-hidden="true"><g id="body">
+      <circle r="110" fill="#2547d0" stroke="#16181d" stroke-width="5"/>
+      <path d="M-99.500-26.700A103 103 0 0 1 35.200-96.800" fill="none" stroke="#7d97ff" stroke-width="5" stroke-linecap="round"/><path d="M102.200 9A102.600 102.600 0 0 1-59.100 84.400" fill="none" stroke="#17308f" stroke-width="7" stroke-linecap="round"/>
+      <circle r="96.5" fill="#0f1d5c"/><circle r="93" fill="#fffdf4"/><circle r="83.5" fill="none" stroke="#ffd13f" stroke-width="19"/>
+      <path d="M10.6 -83.8L11.5 -91.3M21 -81.8L22.9 -89.1M31.1 -78.6L33.9 -85.5M40.7 -74L44.3 -80.6M57.8 -61.6L63 -67.1M65.1 -53.9L70.9 -58.6M71.3 -45.3L77.7 -49.3M76.5 -36L83.2 -39.2M83 -15.8L90.4 -17.2M84.3 -5.3L91.8 -5.8M84.3 5.3L91.8 5.8M83 15.8L90.4 17.2M76.5 36L83.2 39.2M71.3 45.3L77.7 49.3M65.1 53.9L70.9 58.6M57.8 61.6L63 67.1M40.7 74L44.3 80.6M31.1 78.6L33.9 85.5M21 81.8L22.9 89.1M10.6 83.8L11.5 91.3M-10.6 83.8L-11.5 91.3M-21 81.8L-22.9 89.1M-31.1 78.6L-33.9 85.5M-40.7 74L-44.3 80.6M-57.8 61.6L-63 67.1M-65.1 53.9L-70.9 58.6M-71.3 45.3L-77.7 49.3M-76.5 36L-83.2 39.2M-83 15.8L-90.4 17.2M-84.3 5.3L-91.8 5.8M-84.3 -5.3L-91.8 -5.8M-83 -15.8L-90.4 -17.2M-76.5 -36L-83.2 -39.2M-71.3 -45.3L-77.7 -49.3M-65.1 -53.9L-70.9 -58.6M-57.8 -61.6L-63 -67.1M-40.7 -74L-44.3 -80.6M-31.1 -78.6L-33.9 -85.5M-21 -81.8L-22.9 -89.1M-10.6 -83.8L-11.5 -91.3" stroke="#16181d" stroke-width="1.400"/><path d="M0 -74L0 -92M43.5 -59.9L54.1 -74.4M70.4 -22.9L87.5 -28.4M70.4 22.9L87.5 28.4M43.5 59.9L54.1 74.4M0 74L0 92M-43.5 59.9L-54.1 74.4M-70.4 22.9L-87.5 28.4M-70.4 -22.9L-87.5 -28.4M-43.5 -59.9L-54.1 -74.4" stroke="#16181d" stroke-width="4"/>
+      <g id="numbers"><text x="37.6" y="-47.8">1</text><text x="60.9" y="-15.8">2</text><text x="60.9" y="23.8">3</text><text x="37.6" y="55.8">4</text><text x="0" y="68">5</text><text x="-37.6" y="55.8">6</text><text x="-60.9" y="23.8">7</text><text x="-60.9" y="-15.8">8</text><text x="-37.6" y="-47.8">9</text><text x="0" y="-60">10</text></g><g id="pins"></g>
+      <g id="hand" class="sweep"><path d="M0-71l-12-26h24z" fill="#e33b2e" stroke="#16181d" stroke-width="3" stroke-linejoin="round"/></g>
+      <rect x="-50" y="-34" width="100" height="41" rx="7" fill="#16181d"/><g transform="translate(0 -1.5) scale(.93)"><g id="digits" fill="none"><g transform="translate(-46 -28)"><path data-s="a" d="M2.2 0L12.8 0"/><path data-s="b" d="M15 2.2L15 11.8"/><path data-s="c" d="M15 16.2L15 25.8"/><path data-s="d" d="M2.2 28L12.8 28"/><path data-s="e" d="M0 16.2L0 25.8"/><path data-s="f" d="M0 2.2L0 11.8"/><path data-s="g" d="M2.2 14L12.8 14"/></g><g transform="translate(-24 -28)"><path data-s="a" d="M2.2 0L12.8 0"/><path data-s="b" d="M15 2.2L15 11.8"/><path data-s="c" d="M15 16.2L15 25.8"/><path data-s="d" d="M2.2 28L12.8 28"/><path data-s="e" d="M0 16.2L0 25.8"/><path data-s="f" d="M0 2.2L0 11.8"/><path data-s="g" d="M2.2 14L12.8 14"/></g><g transform="translate(6 -28)"><path data-s="a" d="M2.2 0L12.8 0"/><path data-s="b" d="M15 2.2L15 11.8"/><path data-s="c" d="M15 16.2L15 25.8"/><path data-s="d" d="M2.2 28L12.8 28"/><path data-s="e" d="M0 16.2L0 25.8"/><path data-s="f" d="M0 2.2L0 11.8"/><path data-s="g" d="M2.2 14L12.8 14"/></g><g transform="translate(28 -28)"><path data-s="a" d="M2.2 0L12.8 0"/><path data-s="b" d="M15 2.2L15 11.8"/><path data-s="c" d="M15 16.2L15 25.8"/><path data-s="d" d="M2.2 28L12.8 28"/><path data-s="e" d="M0 16.2L0 25.8"/><path data-s="f" d="M0 2.2L0 11.8"/><path data-s="g" d="M2.2 14L12.8 14"/></g></g><circle id="dot" cx="-1.5" cy="0" r="2.5" fill="#ffd13f"/></g>
+      <g id="lid"><rect x="-50" y="-34" width="100" height="41" rx="7" fill="#e33b2e" stroke="#16181d" stroke-width="3"/><path d="M-45-27.5h90" stroke="#ff6a55" stroke-width="4" stroke-linecap="round"/><text y="-8.5">No peeking</text></g>
+      <text id="count" y="30"></text>
+      <path d="M-77.500-41A87.600 87.600 0 0 1-27-83.300l3.800 11.500A75.500 75.500 0 0 0-66.800-35.200z" fill="#fff" fill-opacity=".35"/>
+    </g></svg>
+  </div>
+</main>
+<div id="dark"></div><div id="glow"></div>
+<button id="sound" type="button" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10v6h4l6 5V5L7 10z" fill="currentColor"/><path class="on" d="M17 9.500a5 5 0 0 1 0 7M20 6a10 10 0 0 1 0 14"/><path class="off" d="M17.500 10l6 6M23.500 10l-6 6"/></svg></button>
+<script type="module" src="/games/stop-at-ten/main.js"></script>
 </body>
 </html>

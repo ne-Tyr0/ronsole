@@ -6,7 +6,7 @@ import Stage from '../components/Stage.astro';
 import Wordmark from '../components/Wordmark.astro';
 import { base, site } from '../site.js';
 import { toys } from '../lib/toys.js';
-const size = toys.length <= 3 ? 'few' : toys.length === 4 ? 'four' : toys.length <= 12 ? 'some' : 'many';
+const size = toys.length <= 3 ? 'few' : toys.length === 4 ? 'four' : toys.length <= 6 ? 'six' : toys.length <= 12 ? 'some' : 'many';
 ---
 <Base>
   <div class="home" data-home={base}>

@@ -83,6 +83,7 @@ body { min-height: 100dvh; line-height: 1.5; overflow-x: clip; }
 .table { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--gap); }
 .table.few { --w: clamp(150px, min(24vw, 40vh), 310px); --gap: 34px clamp(14px, 6vw, 96px); }
 .table.four { --w: clamp(150px, min(18.5vw, 40vh), 280px); --gap: 34px clamp(14px, 4vw, 64px); }
+.table.six { --w: clamp(150px, min(20vw, 29vh), 260px); --gap: 48px clamp(14px, 5vw, 80px); max-width: calc(3.7 * var(--w) + 2 * clamp(14px, 5vw, 80px)); } /* rows of three */
 .table.some { --w: clamp(146px, 17vw, 224px); --gap: 44px clamp(14px, 4.500vw, 68px); max-width: 1240px; }
 .table.many { --w: clamp(136px, 13vw, 176px); --gap: 38px clamp(14px, 3vw, 48px); max-width: 1240px; }
 .table li { width: var(--w); translate: 0 var(--dy); }

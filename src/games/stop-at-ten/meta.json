@@ -1,7 +1,8 @@
 {
   "title": "Stop at Ten",
-  "blurb": "Stop the clock at exactly ten seconds. The clock is hidden.",
+  "blurb": "Stop the clock at ten seconds. The clock cheats.",
   "added": "2026-12-23",
   "color": "#3158ec",
-  "bar": "#ffffff"
+  "bar": "#ffd13f",
+  "image": "games/stop-at-ten/share.jpg"
 }
