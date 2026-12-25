@@ -10,6 +10,9 @@ window.RF = (() => {
     seen: {},
     heard: {}, // lines already read, so the house never repeats itself while it still has something new
     bits: {}, // pieces of the torn photo
+    hoops: 0, // balls through the ring at the court
+    side: {}, // errands: 1 he is carrying it, 2 it is where it belongs
+    bear: 0, // won at the fair
     parol: null,
     keep: {},
     done: 0,
@@ -478,8 +481,10 @@ window.RF = (() => {
     }
     g.dataset.k = s;
     g.hidden = false;
-    g.textContent = t;
+    if (g.textContent !== t) g.textContent = t;
   };
+  R.goalWas = () => goal;
+  R.goalNow = () => (goal && !$('#goal').hidden ? L(...goal) : '');
   // the meter is a string of nine lights, one for each night
   {
     const C = ['#ff4f78', '#ffb62e', '#2fbf74', '#3f9bff'],

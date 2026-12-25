@@ -46,7 +46,19 @@
     },
   ];
   // words with a card (word.<id>), in the order the story meets them. The pictures are A.WORD in art.js.
-  D.WORDS = ['barkada', 'parol', 'puto', 'aling', 'videoke', 'brownout', 'ninong', 'spaghetti'];
+  D.WORDS = [
+    'barkada',
+    'parol',
+    'puto',
+    'aling',
+    'videoke',
+    'brownout',
+    'ninong',
+    'spaghetti',
+    'sarisari',
+    'jeepney',
+    'perya',
+  ];
 
   const A = 'Andoy',
     J = 'Jepoy',

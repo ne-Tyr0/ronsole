@@ -33,11 +33,7 @@
     c.fillRect(0, 0, R.W, 720);
     c.save();
     c.translate(R.W / 2 - wx, 0);
-    for (let i = 0; i < 4; i++) {
-      const l = wx - R.W / 2,
-        r = wx + R.W / 2;
-      if (A.X0[i] < r && A.X0[i + 1] > l) A.room(c, i);
-    }
+    A.rooms(c, wx - R.W / 2, wx + R.W / 2);
     c.restore();
     c.fillStyle = dim;
     c.globalAlpha = a;

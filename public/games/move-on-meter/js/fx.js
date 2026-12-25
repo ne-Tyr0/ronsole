@@ -1,4 +1,4 @@
-// Presentation: paper grain, star-shaped scene changes, live portraits, the title lettering, result cards, hints and little emotes.
+// Presentation: paper grain, torn-paper scene changes, live portraits, the title lettering, result cards, hints and little emotes.
 (() => {
   const R = window.RF,
     A = R.art,
@@ -36,40 +36,14 @@
     document.documentElement.style.setProperty('--grain', `url(${c.toDataURL()})`);
   }
 
-  // ---- scene change: a parol-shaped hole closes, the new scene loads behind it, it opens again ----
+  // ---- scene change: torn sheets of paper close over the picture, the new scene loads behind them, they open again ----
   const ir = $('#ir'),
     ic = ir.getContext('2d');
   let token = 0;
-  const hole = (u, r) => {
-    const w = ir.width,
-      h = ir.height,
-      m = Math.hypot(w, h) * 1.35 * u;
-    ic.clearRect(0, 0, w, h);
-    if (u >= 1) return;
-    const st = (k, a) => {
-      ic.beginPath();
-      for (let i = 0; i < 10; i++) {
-        const q = k * (i % 2 ? 0.5 : 1),
-          t = a - Math.PI / 2 + (i * Math.PI) / 5;
-        ic[i ? 'lineTo' : 'moveTo'](w / 2 + Math.cos(t) * q, h / 2 + Math.sin(t) * q);
-      }
-      ic.closePath();
-    };
-    ic.fillStyle = '#e23c74';
-    ic.fillRect(0, 0, w, h);
-    if (m > 0) {
-      ic.globalCompositeOperation = 'source-over';
-      st(m * 1.16, r + 0.1);
-      ic.fillStyle = '#ffc23d';
-      ic.fill();
-      st(m * 1.07, r + 0.04);
-      ic.fillStyle = '#1a9a94';
-      ic.fill();
-      ic.globalCompositeOperation = 'destination-out';
-      st(m, r);
-      ic.fill();
-      ic.globalCompositeOperation = 'source-over';
-    }
+  const hole = v => {
+    ic.setTransform(1, 0, 0, 1, 0, 0);
+    ic.clearRect(0, 0, ir.width, ir.height);
+    A.flaps(ic, ir.width, ir.height, 1 - v);
   };
   const run = (a, b, ms, t) =>
     new Promise(r => {
@@ -79,7 +53,7 @@
           const u = Math.min(1, ((n - t0) * R.speed) / ms),
             e = a > b ? 1 - (1 - u) ** 2.2 : u ** 2.2,
             v = a + (b - a) * e;
-          hole(v, v * 1.1);
+          hole(v);
           if (u < 1) requestAnimationFrame(f);
           else r();
         };
@@ -105,14 +79,15 @@
   };
 
   // ---- portraits: the same puppets, cropped, alive while they talk ----
+  // the colour of each name
   const COL = {
-    Andoy: ['#ffc23d', '#2f6db3'],
-    Jepoy: ['#2f8f88', '#d9641c'],
-    Tonyang: ['#ffd9a0', '#c9265b'],
-    Bok: ['#f0a85a', '#2c7d49'],
-    'Aling Nena': ['#ffc7dc', '#7443a8'],
-    Buchoy: ['#7fc6ff', '#b57500'],
-    Nene: ['#c9f0d6', '#d1487c'],
+    Andoy: '#2f6db3',
+    Jepoy: '#b04a0e',
+    Tonyang: '#c9265b',
+    Bok: '#2c7d49',
+    'Aling Nena': '#7443a8',
+    Buchoy: '#8f5c00',
+    Nene: '#c43670',
   };
   const fc = $('#face').getContext('2d');
   let fw = null,
@@ -121,25 +96,11 @@
   const face = () => {
     if ($('#dlg').hidden || !fw) return;
     const c = fc,
-      [bg, nm] = COL[fw] || COL.Andoy;
+      nm = COL[fw] || COL.Andoy;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, 224, 280);
     c.setTransform(2, 0, 0, 2, 0, 0);
-    const y = 84;
     c.save();
-    c.beginPath();
-    c.rect(0, 0, 112, 78);
-    c.arc(56, y, 50, 0, Math.PI);
-    c.closePath();
-    c.save();
-    c.translate(56, y);
-    for (let i = 0; i < 14; i++) {
-      c.rotate(TAU / 14);
-      A.C(c, 47, 0, 8.5, bg, 2);
-    }
-    A.C(c, 0, 0, 48, bg, 0);
-    c.restore();
-    c.clip();
     const k = fw === 'Buchoy' || fw === 'Nene' ? 1.75 : 1.06;
     A.person(c, 48, 268 + (k > 1.5 ? 8 : 0), fw, { s: k, mood: fm, talk: R.typing, noshade: 1, arm: 0 });
     c.restore();
@@ -360,7 +321,7 @@
     A.vignette(0, 0);
     return go(s);
   };
-  const DU = Array.from({ length: 16 }, (_, i) => ({
+  const DU = Array.from({ length: 9 }, (_, i) => ({
     a: i * 2.4,
     x: (i * 137) % 700,
     y: 90 + ((i * 71) % 420),
@@ -375,7 +336,7 @@
             (R.W + 40)) -
           20,
         y = d.y + Math.sin(R.t * 0.4 + d.a) * 22;
-      c.globalAlpha = 0.1 + 0.16 * (1 + Math.sin(R.t * 0.9 + d.a));
+      c.globalAlpha = 0.06 + 0.1 * (1 + Math.sin(R.t * 0.9 + d.a));
       c.beginPath();
       c.arc(x, y, 1 + d.s, 0, TAU);
       c.fill();

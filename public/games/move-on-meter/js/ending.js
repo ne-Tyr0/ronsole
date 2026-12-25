@@ -495,9 +495,27 @@
     await tell(q > 1 ? 'ending.asked-many' : q ? 'ending.asked-once' : 'ending.asked-never', 4200);
     if (!ok()) return;
     hush();
+    // the town goes to sleep, and one light does not
+    const night = { a: 0, u: 0 };
+    H.over = c => {
+      if (night.a > 0.5) A.townSleep(c, night.u);
+      c.fillStyle = '#0a1026';
+      c.globalAlpha = 1 - Math.abs(night.a * 2 - 1);
+      c.fillRect(0, 0, R.W, 720);
+      c.globalAlpha = 1;
+    };
+    R.tw(night, { a: 1 }, 2, 'lin');
+    await pause(2300);
+    R.tw(night, { u: 1 }, 7, 'lin');
+    await tell('ending.town', 3600);
+    if (!ok()) return;
+    await tell(Object.values(S.side).includes(2) ? 'ending.town-lit' : 'ending.town-one', 4600);
+    if (!ok()) return;
+    hush();
     R.A.sfx('heart');
     on('#black', 1);
     await pause(3800);
+    H.over = null;
     R.A.stop();
     R.hud(false);
     next('', false);

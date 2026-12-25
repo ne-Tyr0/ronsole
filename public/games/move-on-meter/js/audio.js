@@ -10,8 +10,8 @@
   A.VK = Z.VK;
   // ---- sample bank: fetched early, decoded after the first tap ----
   const ORDER = [
-      'guitar',
       'kalimba',
+      'guitar',
       'perc',
       'piano',
       'bass',
@@ -30,13 +30,14 @@
     raw[n] ||
     (raw[n] = window.RF_SND // tools/bundle.py packs the sounds into the page itself
       ? Promise.resolve(Uint8Array.from(atob(RF_SND[n]), c => c.charCodeAt(0)).buffer)
-      : fetch('snd/' + n + '.mp3')
+      : fetch('snd/' + n + '.mp3', { priority: 'low' })
           .then(r => {
             if (!r.ok) throw 0;
             return r.arrayBuffer();
           })
           .catch(() => null));
-  ORDER.slice(0, 4).forEach(get);
+  // the page's own code and letters come first: the sounds wait until the picture is up, or for the first tap
+  addEventListener('load', () => setTimeout(() => ORDER.slice(0, 4).forEach(get), 300));
   const has = l => l.every(n => bank[n] !== undefined),
     settle = () => {
       for (let i = waits.length; i--;) if (has(waits[i][0])) waits.splice(i, 1)[0][1]();

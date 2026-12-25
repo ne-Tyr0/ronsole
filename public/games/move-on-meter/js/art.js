@@ -46,6 +46,7 @@
   A.setTint = k => {
     tint = k;
   };
+  A.getTint = () => tint;
   const tc = f => {
     if (!tint || f[0] !== '#' || f.length !== 7) return f;
     const id = f + tint.id;
@@ -54,8 +55,126 @@
       y = v[0] * 0.3 + v[1] * 0.59 + v[2] * 0.11;
     return (tcache[id] = `rgb(${v.map(n => Math.round(n + (y - n) * (tint.g || 0)))})`);
   };
+  A.flat = tc;
+  // ---- paper. Two ways to cut a shape:
+  // live, every frame: a flat fill, a small shadow and a light edge
+  // rich, once, on a sheet that is kept: a soft shadow that grows with the height of the paper, light falling from
+  // above, and a cut edge that is bright on top and dark underneath. A.rich(k, f) paints f that way, k pixels a unit.
+  // soft: for people. No cut edges, and shadows only fall on what is already painted
+  let rich = 0,
+    soft = false;
+  A.rich = (k, f, s = false) => {
+    const o = rich,
+      q = soft;
+    rich = k;
+    soft = s;
+    try {
+      f();
+    } finally {
+      rich = o;
+      soft = q;
+    }
+  };
+  A.isRich = () => rich;
+  // the box around a path written as text, or around a shape made by B, C or poly
+  const boxes = new WeakMap(),
+    bounds = s => {
+      const p = typeof s === 'string' ? path(s) : s;
+      let b = boxes.get(p);
+      if (!b && typeof s === 'string') {
+        const n = (s.match(/-?\d*\.?\d+/g) || []).map(Number);
+        let x0 = 1e9,
+          x1 = -1e9,
+          y0 = 1e9,
+          y1 = -1e9;
+        for (let i = 0; i + 1 < n.length; i += 2) {
+          x0 = Math.min(x0, n[i]);
+          x1 = Math.max(x1, n[i]);
+          y0 = Math.min(y0, n[i + 1]);
+          y1 = Math.max(y1, n[i + 1]);
+        }
+        boxes.set(p, (b = [x0, y0, x1, y1]));
+      }
+      return b;
+    };
+  const boxed = (p, x0, y0, x1, y1) => (boxes.set(p, [x0, y0, x1, y1]), p);
+  // while a big sheet is painted strip by strip, shapes that miss the strip are left out
+  let strips = false;
+  const misses = (c, s, p) => {
+    if (typeof s === 'string' && !/^[MLQCZ\d\s.,-]+$/.test(s)) return false; // its box is only a guess
+    const b = bounds(s);
+    if (!b) return false;
+    const m = c.getTransform(),
+      q = [
+        m.a * b[0] + m.c * b[1],
+        m.a * b[2] + m.c * b[1],
+        m.a * b[0] + m.c * b[3],
+        m.a * b[2] + m.c * b[3],
+      ],
+      pad = 40 * rich;
+    return Math.max(...q) + m.e < -pad || Math.min(...q) + m.e > c.canvas.width + pad;
+  };
+  const cut = (c, s, p, f, d) => {
+    if (strips && misses(c, s, p)) return;
+    c.save();
+    if (soft) c.globalCompositeOperation = 'source-atop';
+    c.shadowColor = soft ? 'rgba(40,8,40,.3)' : 'rgba(14,4,32,.4)';
+    c.shadowBlur = (1.5 + d * 2.1) * rich;
+    c.shadowOffsetX = d * 0.55 * rich;
+    c.shadowOffsetY = d * 1.25 * rich;
+    c.fillStyle = tc(f);
+    c.fill(p);
+    c.restore();
+    c.save();
+    if (soft) {
+      c.fillStyle = tc(f);
+      c.fill(p);
+    }
+    c.clip(p);
+    const b = bounds(s);
+    if (b && b[3] - b[1] > 14) {
+      const g = c.createLinearGradient(b[0], b[1], b[0] + (b[2] - b[0]) * 0.25, b[3]);
+      g.addColorStop(0, 'rgba(255,246,224,.13)');
+      g.addColorStop(0.45, 'rgba(255,246,224,0)');
+      g.addColorStop(1, 'rgba(26,6,52,.2)');
+      c.fillStyle = g;
+      c.fillRect(b[0] - 4, b[1] - 4, b[2] - b[0] + 8, b[3] - b[1] + 8);
+    }
+    if (soft) return c.restore();
+    const w = Math.min(2.4, 1.1 + d * 0.28);
+    c.lineWidth = w;
+    c.translate(-w * 0.3, -w * 0.42);
+    c.strokeStyle = 'rgba(26,6,48,.26)';
+    c.stroke(p);
+    c.translate(w * 0.66, w * 0.9);
+    c.strokeStyle = 'rgba(255,250,236,.2)';
+    c.stroke(p);
+    c.restore();
+  };
+  // mix two colours, #rrggbb each. dim and lit are the usual ways: towards night, towards lamplight
+  const mixes = {};
+  A.mixc = (a, b, t) => {
+    const id = a + b + t;
+    return (
+      mixes[id] ||
+      (mixes[id] =
+        '#' +
+        [1, 3, 5]
+          .map(i => {
+            const u = parseInt(a.slice(i, i + 2), 16),
+              v = parseInt(b.slice(i, i + 2), 16);
+            return Math.round(u + (v - u) * t)
+              .toString(16)
+              .padStart(2, '0');
+          })
+          .join(''))
+    );
+  };
+  A.dim = (a, t = 0.25) => A.mixc(a, '#1d0f38', t);
+  A.lit = (a, t = 0.25) => A.mixc(a, '#fff0cf', t);
   const Q = (A.Q = (c, s, f, d = 3) => {
     const p = typeof s === 'string' ? path(s) : s;
+    if (d && rich && f[0] === '#' && f.length === 7) return cut(c, s, p, f, d);
     if (d) {
       c.save();
       c.translate(d * 0.7, d);
@@ -79,11 +198,13 @@
     p.lineTo(x + w + k(w, h), y + h + k(h, w));
     p.lineTo(x + k(x, h), y + h + k(h, y));
     p.closePath();
+    if (rich) boxed(p, x, y, x + w, y + h);
     Q(c, p, f, d);
   });
   const C = (A.C = (c, x, y, r, f, d = 3, ry) => {
     const p = new Path2D();
     p.ellipse(x, y, r, ry || r, 0, 0, TAU);
+    if (rich) boxed(p, x - r, y - (ry || r), x + r, y + (ry || r));
     Q(c, p, f, d);
   });
   const L = (A.L = (c, s, k, w = 3, cap = 'round') => {
@@ -113,6 +234,27 @@
     c.restore();
   };
   A.at = at;
+  // something that never changes shape: painted once as rich paper, then stamped. (x, y, w, h) is the box f draws in
+  let stamps = {};
+  R.onlost.push(() => (stamps = {}));
+  // to: where to put it, if that is somewhere else
+  A.stamp = (c, id, x, y, w, h, f, tx = x, ty = y) => {
+    const z = Math.min(2.2, Math.max(1, R.K * 1.15)),
+      key = id + z.toFixed(1);
+    let s = stamps[key];
+    if (!s) {
+      s = stamps[key] = R.keep(document.createElement('canvas'));
+      s.width = Math.ceil(w * z);
+      s.height = Math.ceil(h * z);
+      const g = s.getContext('2d'),
+        t = tint;
+      tint = null;
+      g.setTransform(z, 0, 0, z, -x * z, -y * z);
+      A.rich(z, () => f(g));
+      tint = t;
+    }
+    c.drawImage(s, tx, ty, w, h);
+  };
 
   // ---- light: soft sprites made once, added on top ----
   let glows = {};
@@ -139,6 +281,82 @@
     c.drawImage(glowPic(col), x - r, y - r, r * 2, r * 2);
     c.globalAlpha = ga;
     c.globalCompositeOperation = o;
+  };
+  // the light under a lamp: strongest in the middle, with no edge anywhere. w: half as wide as it is at the bottom
+  let beam = null;
+  R.onlost.push(() => (beam = null));
+  A.cone = (c, x, y, w, h, a) => {
+    if (A.noglow) return;
+    if (!beam) {
+      beam = R.keep(document.createElement('canvas'));
+      beam.width = beam.height = 128;
+      const g = beam.getContext('2d');
+      for (let j = 0; j < 128; j++) {
+        const u = j / 127,
+          r = 10 + 54 * u,
+          k = g.createLinearGradient(64 - r, 0, 64 + r, 0),
+          v = Math.min(1, u * 5) * (1 - u) ** 1.2;
+        [0, 0.15, 0.35, 0.65, 0.85, 1].forEach((q, i) =>
+          k.addColorStop(q, `rgba(255,222,150,${v * [0, 0.16, 0.8, 0.8, 0.16, 0][i]})`),
+        );
+        g.fillStyle = k;
+        g.fillRect(64 - r, j, r * 2, 1);
+      }
+    }
+    const o = c.globalCompositeOperation,
+      ga = c.globalAlpha;
+    c.globalCompositeOperation = 'lighter';
+    c.globalAlpha = ga * a;
+    c.drawImage(beam, x - w * 1.3, y, w * 2.6, h);
+    c.globalAlpha = ga;
+    c.globalCompositeOperation = o;
+  };
+  // a lit window: warm, a little darker at the top and at the sides where the curtains hang, behind its own bars
+  A.pane = (c, x, y, w, h) =>
+    A.stamp(
+      c,
+      `pane${w},${h}`,
+      0,
+      0,
+      w,
+      h,
+      g => {
+        let k = g.createLinearGradient(0, 0, 0, h);
+        k.addColorStop(0, '#d9964c');
+        k.addColorStop(0.55, '#f7c871');
+        k.addColorStop(1, '#ffdf98');
+        g.fillStyle = k;
+        g.fillRect(0, 0, w, h);
+        k = g.createLinearGradient(0, 0, w, 0);
+        [0, 0.24, 0.32, 0.68, 0.76, 1].forEach((q, i) =>
+          k.addColorStop(q, `rgba(150,72,36,${[0.42, 0.24, 0, 0, 0.24, 0.42][i]})`),
+        );
+        g.fillStyle = k;
+        g.fillRect(0, 0, w, h);
+        g.fillStyle = 'rgba(96,48,34,.85)';
+        g.fillRect(w / 2 - 1.8, 0, 3.6, h);
+        g.fillRect(0, h * 0.42, w, 3.4);
+      },
+      x,
+      y,
+    );
+  // a soft shadow on the floor, painted once
+  let shadow = null;
+  R.onlost.push(() => (shadow = null));
+  A.shade = (c, x, y, rx, ry, a) => {
+    if (!shadow) {
+      shadow = R.keep(document.createElement('canvas'));
+      shadow.width = shadow.height = 64;
+      const g = shadow.getContext('2d'),
+        k = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      [0, 0.4, 0.7, 1].forEach((u, i) => k.addColorStop(u, `rgba(16,4,34,${[1, 0.72, 0.24, 0][i]})`));
+      g.fillStyle = k;
+      g.fillRect(0, 0, 64, 64);
+    }
+    const ga = c.globalAlpha;
+    c.globalAlpha = ga * a;
+    c.drawImage(shadow, x - rx, y - ry, rx * 2, ry * 2);
+    c.globalAlpha = ga;
   };
   const LC = (A.LC = ['#ff5470', '#ffd24a', '#54d98a', '#56b4ff']);
   // a string of lights along a sagging line; mode 0 steady, 1 twinkle, 2 chase, 3 all together
@@ -224,7 +442,7 @@
               l.forEach(([x, y]) => q.drawImage(glowPic(LC[k]), x - h.x - 19.3, y - h.y - 19.3, 38.6, 38.6));
           });
         }
-        c.globalAlpha = ga * 0.75 * lum[g];
+        c.globalAlpha = ga * 0.5 * lum[g];
         c.drawImage(s, h.x, h.y, s.width, s.height);
       }
       c.globalCompositeOperation = op;
@@ -252,7 +470,7 @@
     c.ellipse(x, y, r * 0.8, r * 1.15, 0, 0, TAU);
     c.fill();
     c.globalAlpha = 1;
-    if (on) A.glow(c, x, y, r * 4.6, col, 0.75 * l);
+    if (on) A.glow(c, x, y, r * 4.6, col, 0.5 * l);
   };
 
   // ---- props ----
@@ -269,6 +487,14 @@
     const p = new Path2D();
     a.forEach((q, i) => (i ? p.lineTo(...q) : p.moveTo(...q)));
     p.closePath();
+    if (rich)
+      boxed(
+        p,
+        Math.min(...a.map(q => q[0])),
+        Math.min(...a.map(q => q[1])),
+        Math.max(...a.map(q => q[0])),
+        Math.max(...a.map(q => q[1])),
+      );
     return p;
   };
   const SP = STAR(100, 44);
@@ -285,9 +511,80 @@
     path('M62 84 L46 78 L38 128 L46 176 L56 152 L66 178 L72 130 Z'),
   );
   A.DEF = [0, 2, 0, 2, 0, 2, 0, 2, 0, 2, 1, 4, 4];
+  // the paper of a parol is painted once for each set of colours, and its light is a second picture that comes and goes
+  let stars = [];
+  R.onlost.push(() => (stars = []));
+  const LIT = [1, 5, 2]; // how many parts blink on their own, for each way of blinking
+  const part = (i, blink) => (blink === 1 ? (i > 9 ? -1 : (i / 2) | 0) : blink === 2 ? i % 2 : 0);
+  const starPic = (cols, on, blink, s) => {
+    const z = R.K * s > 1.3 ? 2.2 : R.K * s > 0.6 ? 1.2 : 0.6,
+      id = cols + '/' + on + blink + z;
+    let e = stars.find(q => q.id === id);
+    if (e) return e;
+    if (stars.length > 7) stars.shift().pics.forEach(p => (p.width = 0));
+    const pic = f => {
+      const p = R.keep(document.createElement('canvas')),
+        g = p.getContext('2d');
+      p.width = Math.ceil(260 * z);
+      p.height = Math.ceil(400 * z);
+      g.setTransform(z, 0, 0, z, 130 * z, 155 * z);
+      f(g);
+      return p;
+    };
+    const t = tint;
+    tint = null;
+    const paper = pic(g =>
+      A.rich(z, () => {
+        L(g, 'M0 -100 L0 -150', '#e8d9c0', 3);
+        [11, 12, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].forEach(i =>
+          Q(g, A.PAROL[i], cols[i] == null || cols[i] < 0 ? '#ead9b6' : A.PAPEL[cols[i]], i > 9 ? 4 : 2),
+        );
+        L(g, poly(SP), '#8a5a36', 4);
+        for (let i = 0; i < 10; i++) L(g, poly([SP[i], [0, 0]]), '#8a5a3699', 2);
+      }),
+    );
+    const light = !on
+      ? []
+      : Array.from({ length: LIT[blink] }, (_, k) =>
+          pic(g => {
+            g.fillStyle = '#fff7d0';
+            for (let i = 0; i < 13; i++) {
+              const q = part(i, blink);
+              if (cols[i] >= 0 && cols[i] != null && (q === k || q < 0)) g.fill(A.PAROL[i]);
+            }
+          }),
+        );
+    tint = t;
+    e = { id, z, pics: [paper, ...light] };
+    stars.push(e);
+    return e;
+  };
   A.parol = (c, x, y, s, cols, on, blink = 0) =>
     at(c, x, y, s, () => {
       cols = cols || A.DEF;
+      if (!rich && !tint) {
+        const e = starPic(cols, !!on, blink, s),
+          ga = c.globalAlpha,
+          put = p => c.drawImage(p, -130, -155, 260, 400);
+        put(e.pics[0]);
+        for (let k = 1; k < e.pics.length; k++) {
+          const v =
+            blink === 0
+              ? 0.55 + 0.45 * Math.sin(R.t * 2.2)
+              : blink === 1
+                ? ((R.t * 4) | 0) % 5 === k - 1
+                  ? 1
+                  : 0.15
+                : ((R.t * 2.4) | 0) % 2 === k - 1
+                  ? 1
+                  : 0.15;
+          c.globalAlpha = ga * 0.42 * v;
+          put(e.pics[k]);
+        }
+        c.globalAlpha = ga;
+        if (on) A.glow(c, 0, 0, 170, '#ffb84a', 0.36);
+        return;
+      }
       L(c, 'M0 -100 L0 -150', '#e8d9c0', 3);
       [11, 12, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].forEach(i => {
         const k = cols[i],
@@ -314,7 +611,7 @@
       });
       L(c, poly(SP), '#8a5a36', 4);
       for (let i = 0; i < 10; i++) L(c, poly([SP[i], [0, 0]]), '#8a5a3699', 2);
-      if (on) A.glow(c, 0, 0, 190, '#ffb84a', 0.55);
+      if (on) A.glow(c, 0, 0, 170, '#ffb84a', 0.36);
     });
   A.star = (c, x, y, s, r = 0, on = 1) =>
     at(
@@ -586,206 +883,6 @@
     [80, -70, 0, 4],
   ];
 
-  // ---- people: paper puppets. S is only ever a person-shaped hole. ----
-  const WHO = (A.WHO = {
-    Andoy: { skin: '#d59a6a', hair: '#2a1c22', shirt: '#3f6fb5', pants: '#3a3550', cut: 0 },
-    Jepoy: { skin: '#c08454', hair: '#1f171c', shirt: '#ff8438', pants: '#40506a', cut: 1 },
-    Tonyang: { skin: '#e2b080', hair: '#3a2320', shirt: '#e23c74', pants: '#4b3a66', cut: 2 },
-    Bok: { skin: '#b57a4c', hair: '#241a1e', shirt: '#3a9d5d', pants: '#5a4a3a', cut: 3 },
-    'Aling Nena': { skin: '#cf9668', hair: '#6b5b62', shirt: '#8a56c2', pants: '#c9648a', cut: 4 },
-    Buchoy: { skin: '#c98d5e', hair: '#20171b', shirt: '#ffc23d', pants: '#3f6fb5', cut: 1, s: 0.64 },
-    Nene: { skin: '#dba877', hair: '#2d1d20', shirt: '#ff7aa8', pants: '#ff7aa8', cut: 2, s: 0.58 },
-  });
-  A.person = (c, x, y, who, o = {}) => {
-    const hole = who === 'S',
-      w = hole ? { cut: 5 } : WHO[who],
-      t = R.t + (x || 0) * 0.01,
-      wk = o.walk || 0,
-      ph = Math.sin(t * 11) * wk,
-      m = o.mood === undefined ? 0.3 : o.mood,
-      face = o.face || 1,
-      s = (o.s || 1) * (w.s || 1),
-      f = k => (hole ? P.white : k),
-      d = hole ? 0 : 3;
-    c.save();
-    c.translate(x, y - (o.hop || 0));
-    const sq = o.q || 0;
-    c.scale(s * face * (1 + sq * 0.07), s * (1 - sq * 0.09));
-    if (!hole && !o.sit && !o.noshade) C(c, 0, 2, 38, 'rgba(24,10,36,.26)', 0, 7);
-    const bob = wk ? Math.abs(Math.sin(t * 11)) * 5 : Math.sin(t * 2.1) * 1.3,
-      slump = (1 - R.clamp(m, -1, 1)) * 0.045;
-    [-1, 1].forEach(k => {
-      c.save();
-      c.translate(k * 13, -66);
-      if (o.sit) {
-        B(c, -9, -8, 46, 19, f(w.pants), d, 1);
-        c.translate(30, 2);
-        B(c, 0, 0, 17, 56, f(w.pants), d, 1);
-        B(c, -2, 52, 28, 12, f('#2b2030'), d, 1);
-      } else {
-        c.rotate(k * ph * 0.5);
-        B(c, -10, 0, 20, 58, f(w.pants), d, 1);
-        B(c, -11, 54, 29, 12, f('#2b2030'), d, 1);
-      }
-      c.restore();
-    });
-    c.translate(0, -64 - bob);
-    c.rotate(slump);
-    const arm = (k, a) => {
-      c.save();
-      c.translate(k * 25, -66);
-      c.rotate(a);
-      B(c, -8, -4, 16, 50, f(w.shirt), d, 1);
-      C(c, 0, 52, 8.5, f(w.skin), hole ? 0 : 2);
-      if (o.hold && k > 0) o.hold(c);
-      c.restore();
-    };
-    arm(-1, 0.16 - ph * 0.5 + (o.cheer ? 2.5 + Math.sin(t * 9) * 0.2 : 0));
-    Q(
-      c,
-      w.cut === 4 || who === 'Nene'
-        ? 'M-36 14 L-26 -72 Q0 -84 26 -72 L36 14 Z'
-        : 'M-31 8 L-28 -72 Q0 -84 28 -72 L31 8 Z',
-      f(w.shirt),
-      d,
-    );
-    if (!hole) {
-      c.fillStyle = 'rgba(24,8,44,.14)';
-      c.fill(
-        path(
-          w.cut === 4 || who === 'Nene'
-            ? 'M6 -80 Q18 -78 26 -72 L36 14 L10 14 Z'
-            : 'M8 -80 Q20 -78 28 -72 L31 8 L8 8 Z',
-        ),
-      );
-    }
-    if (!hole && who === 'Andoy') {
-      if (w.hood) {
-        Q(c, 'M-24 -74 Q0 -52 24 -74 L20 -88 L-20 -88 Z', '#5f6a8c', 2);
-        L(c, 'M-6 -62 L-8 -40 M6 -62 L8 -40', P.cream, 2.6);
-        B(c, -17, -30, 34, 22, '#6b7699', 1, 1);
-      } else {
-        B(c, -31, -40, 62, 8, '#ffffff4d', 0, 1);
-        B(c, -31, -24, 62, 8, '#ffffff4d', 0, 1);
-        Q(c, 'M-11 -78 Q0 -68 11 -78 Q0 -84 -11 -78 Z', w.skin, 0);
-      }
-    }
-    if (who === 'Jepoy') {
-      c.save();
-      c.scale(face, 1);
-      A.X(c, '23', 0, -38, 25, '#fff4dd', { f: 's' });
-      c.restore();
-    }
-    if (who === 'Bok') {
-      B(c, -20, -56, 40, 58, '#ffffff22', 0, 1);
-    }
-    if (who === 'Tonyang') {
-      A.heart(c, 0, -42, 0.7, '#ffd1e0', 0);
-    }
-    if (!hole && w.cut === 4)
-      for (let i = 0; i < 6; i++) C(c, -18 + (i % 3) * 18, -52 + ((i / 3) | 0) * 28, 4, '#ffd9ec', 0);
-    c.save();
-    c.translate(0, -78);
-    c.rotate((o.tilt || 0) + slump * 2.4 + (o.talk ? Math.sin(t * 9) * 0.025 : 0));
-    B(c, -8, -12, 16, 18, f(w.skin), 0, 1);
-    if (!hole) B(c, -8, -9, 16, 7, 'rgba(24,8,44,.2)', 0, 0);
-    c.translate(0, -44);
-    if (w.cut === 2) Q(c, 'M-40 -6 Q-42 48 -28 56 L28 56 Q42 48 38 -6 Z', f(w.hair), d);
-    if (w.cut === 5) Q(c, 'M-37 -8 Q-40 30 -30 38 L28 38 Q38 30 36 -8 Z', f(''), 0);
-    C(c, 0, 0, 36, f(w.skin), d, 35);
-    C(c, -35, 5, 7, f(w.skin), hole ? 0 : 1);
-    if (!hole) {
-      C(c, -35, 6, 3.5, 'rgba(120,40,40,.28)', 0);
-      c.save();
-      c.beginPath();
-      c.ellipse(0, 0, 36, 35, 0, 0, TAU);
-      c.clip();
-      c.fillStyle = 'rgba(24,8,44,.1)';
-      c.beginPath();
-      c.arc(-7, -9, 40, 0, TAU);
-      c.rect(60, -60, -120, 120);
-      c.fill('evenodd');
-      c.restore();
-    }
-    Q(
-      c,
-      [
-        'M-38 4 Q-46 -44 0 -44 Q44 -44 38 -6 Q26 -26 4 -22 Q-22 -20 -28 6 Z',
-        'M-37 0 Q-42 -46 2 -44 Q42 -42 36 -10 L20 -26 L10 -14 L-2 -28 L-14 -14 L-28 -24 Z',
-        'M-39 8 Q-46 -46 0 -45 Q46 -44 39 6 Q30 -26 0 -24 Q-26 -22 -39 8 Z',
-        'M-36 -6 Q-40 -42 0 -43 Q40 -42 36 -8 Q0 -26 -36 -6 Z',
-        'M-38 4 Q-44 -42 0 -42 Q44 -42 38 2 Q20 -24 -4 -22 Q-26 -20 -38 4 Z',
-        'M-38 4 Q-46 -46 0 -46 Q46 -46 38 4 Z',
-      ][w.cut],
-      f(w.hair),
-      d,
-    );
-    if (!hole) L(c, 'M-26 -26 Q-16 -38 0 -39', 'rgba(255,255,255,.2)', 4);
-    if (w.cut === 4) C(c, -6, -46, 15, f(w.hair), d);
-    if (w.cut === 0 && !hole) L(c, 'M-10 -43 Q-6 -56 4 -54 M4 -43 Q12 -54 18 -48', w.hair, 5);
-    if (!hole) {
-      const bl = (t * 0.37 + x * 0.13) % 1 < 0.035,
-        hp = m > 0.75,
-        e = P.ink;
-      if (hp) L(c, 'M-6 2 Q-1 -5 4 2 M15 2 Q20 -5 25 2', e, 3.4);
-      else if (bl || o.shut) L(c, 'M-6 2 L4 2 M15 2 L25 2', e, 3);
-      else {
-        const lk = o.look || 0;
-        C(c, -1 + lk, 1, 3.9, e, 0, 5);
-        C(c, 20 + lk, 1, 3.9, e, 0, 5);
-        c.fillStyle = '#ffffffd0';
-        c.fillRect(lk - 0.6, -2.4, 2, 2.2);
-        c.fillRect(20.4 + lk, -2.4, 2, 2.2);
-      }
-      L(c, 'M9 4 Q14 8 9 9', 'rgba(120,50,40,.45)', 2);
-      const b = Math.min(0, m) * 5;
-      L(
-        c,
-        poly([
-          [-8, -11 - b * 0.2],
-          [5, -11 + b],
-          [-8, -11 - b * 0.2],
-        ]),
-        w.hair,
-        3,
-      );
-      L(
-        c,
-        poly([
-          [14, -11 + b],
-          [27, -11 - b * 0.2],
-          [14, -11 + b],
-        ]),
-        w.hair,
-        3,
-      );
-      c.fillStyle = '#e8587a44';
-      c.beginPath();
-      c.ellipse(-9, 12, 7, 4.5, 0, 0, TAU);
-      c.ellipse(28, 12, 6, 4.5, 0, 0, TAU);
-      c.fill();
-      if (o.talk && Math.sin(t * 17) > 0) C(c, 10, 17, 5, '#7a2c3a', 0);
-      else {
-        const p = new Path2D();
-        p.moveTo(2, 17 - m * 2);
-        p.quadraticCurveTo(10, 17 + m * 9, 18, 17 - m * 2);
-        L(c, p, '#7a2c3a', 3.2);
-      }
-      if (o.tear) {
-        const u = (R.t * 0.55) % 1;
-        c.globalAlpha = 1 - u;
-        C(c, -3, 9 + u * 24, 3.4, '#8fd0ff', 0, 5);
-        c.globalAlpha = 1;
-      }
-      if (o.hat) {
-        Q(c, 'M-30 -30 L4 -88 L34 -26 Q0 -40 -30 -30 Z', [P.red, P.teal, P.gold][(o.hat - 1) % 3], 3);
-        C(c, 4, -88, 8, P.white, 2);
-      }
-    }
-    c.restore();
-    arm(1, -0.16 + ph * 0.5 + (o.arm || 0) - (o.cheer ? 2.5 + Math.sin(t * 9 + 1) * 0.2 : 0));
-    c.restore();
-  };
   // Muning the cat. She always knows which way the door is.
   A.cat = (c, x, y, o = {}) => {
     const t = R.t,
@@ -985,402 +1082,61 @@
   // ---- rooms (static layers). World is 2400 wide, floor at y 590 ----
   const grain = R.keep(document.createElement('canvas'));
   const fibre = () => {
-    grain.width = grain.height = 160;
+    const N = 320;
+    grain.width = grain.height = N;
     const g = grain.getContext('2d'),
-      d = g.createImageData(160, 160);
+      d = g.createImageData(N, N);
     for (let i = 0; i < d.data.length; i += 4) {
-      const v = 118 + Math.random() * 60;
+      const v = 104 + Math.random() * 84;
       d.data[i] = d.data[i + 1] = d.data[i + 2] = v;
-      d.data[i + 3] = 26;
+      d.data[i + 3] = 30;
     }
     g.putImageData(d, 0, 0);
-    g.strokeStyle = '#ffffff12';
-    for (let i = 0; i < 60; i++) {
-      g.beginPath();
-      const x = Math.random() * 160,
-        y = Math.random() * 160;
-      g.moveTo(x, y);
-      g.lineTo(x + Math.random() * 18 - 9, y + Math.random() * 8 - 4);
-      g.stroke();
+    // cloudy patches, then loose fibres lying in every direction, wrapped so the tile has no seam
+    const wrap = f =>
+      [0, -N, N].forEach(a =>
+        [0, -N, N].forEach(b => {
+          g.save();
+          g.translate(a, b);
+          f();
+          g.restore();
+        }),
+      );
+    for (let i = 0; i < 16; i++) {
+      const x = Math.random() * N,
+        y = Math.random() * N,
+        r = 26 + Math.random() * 50,
+        k = i % 2 ? '255,255,255' : '40,30,60';
+      wrap(() => {
+        const q = g.createRadialGradient(x, y, 0, x, y, r);
+        q.addColorStop(0, `rgba(${k},.07)`);
+        q.addColorStop(1, `rgba(${k},0)`);
+        g.fillStyle = q;
+        g.fillRect(x - r, y - r, r * 2, r * 2);
+      });
+    }
+    for (let i = 0; i < 150; i++) {
+      const x = Math.random() * N,
+        y = Math.random() * N,
+        a = Math.random() * TAU,
+        l = 5 + Math.random() * 16,
+        bend = Math.random() * 8 - 4;
+      wrap(() => {
+        g.strokeStyle = i % 3 ? 'rgba(255,255,255,.13)' : 'rgba(40,20,60,.12)';
+        g.lineWidth = 0.7;
+        g.beginPath();
+        g.moveTo(x, y);
+        g.quadraticCurveTo(
+          x + Math.cos(a) * l * 0.5 + bend,
+          y + Math.sin(a) * l * 0.5 - bend,
+          x + Math.cos(a) * l,
+          y + Math.sin(a) * l,
+        );
+        g.stroke();
+      });
     }
   };
   fibre();
-  const floor = (c, x, w, a, b) => {
-    B(c, x - 4, 540, w + 8, 190, a, 0, 0);
-    c.save();
-    c.globalAlpha = 0.5;
-    for (let i = 0; i <= w / 60 + 2; i++) {
-      const u = x + i * 60;
-      L(
-        c,
-        poly([
-          [u, 540],
-          [u + (u - x - w / 2) * 0.4, 724],
-          [u, 540],
-        ]),
-        b,
-        2,
-      );
-    }
-    [566, 604, 660].forEach(y =>
-      L(
-        c,
-        poly([
-          [x, y],
-          [x + w, y],
-          [x, y],
-        ]),
-        b,
-        2,
-      ),
-    );
-    c.restore();
-    B(c, x - 4, 530, w + 8, 12, '#00000026', 0, 0);
-  };
-  const win = (c, x, y, w, h, capiz) => {
-    B(c, x - 13, y - 13, w + 26, h + 26, P.wood, 4);
-    const g = c.createLinearGradient(0, y, 0, y + h);
-    g.addColorStop(0, '#152752');
-    g.addColorStop(1, '#3d5a94');
-    c.fillStyle = g;
-    c.fillRect(x, y, w, h);
-    c.fillStyle = '#fff';
-    for (let i = 0; i < 12; i++) {
-      c.globalAlpha = 0.4 + 0.4 * Math.abs(wob(i, 1));
-      c.fillRect(x + w * (wob(i, 7) + 0.5), y + h * 0.6 * (wob(i, 9) + 0.5), 2.2, 2.2);
-    }
-    c.globalAlpha = 1;
-    if (capiz) {
-      c.fillStyle = '#fff6e033';
-      for (let i = 0; i < w / 27; i++)
-        for (let j = 0; j < 2; j++) c.fillRect(x + i * 27 + 2, y + h - 52 + j * 26 + 2, 23, 22);
-      L(
-        c,
-        poly([
-          [x, y + h - 54],
-          [x + w, y + h - 54],
-          [x, y + h - 54],
-        ]),
-        P.wood,
-        6,
-      );
-    }
-    L(
-      c,
-      poly([
-        [x + w / 2, y],
-        [x + w / 2, y + h],
-        [x + w / 2, y],
-      ]),
-      P.wood,
-      7,
-    );
-  };
-  const ROOMS = [
-    c => {
-      // Labas
-      const g = c.createLinearGradient(0, 0, 0, 560);
-      g.addColorStop(0, '#13244f');
-      g.addColorStop(0.7, '#37508c');
-      g.addColorStop(1, '#6b7fb8');
-      c.fillStyle = g;
-      c.fillRect(-10, 0, 620, 560);
-      c.fillStyle = '#fff';
-      for (let i = 0; i < 46; i++) {
-        c.globalAlpha = 0.35 + Math.abs(wob(i, 5));
-        c.beginPath();
-        c.arc((wob(i, 2) + 0.5) * 600, (wob(i, 4) + 0.5) * 300, 0.8 + Math.abs(wob(i, 6)) * 2, 0, TAU);
-        c.fill();
-      }
-      c.globalAlpha = 1;
-
-      Q(c, 'M-10 420 Q80 330 190 400 Q300 330 420 410 L620 380 L620 560 L-10 560 Z', '#2c4a72', 4);
-      [
-        [40, 400, 90, 150],
-        [150, 430, 70, 120],
-        [236, 394, 84, 160],
-      ].forEach(([x, y, w, h], i) => {
-        B(c, x, y, w, h, ['#355c80', '#2f5476', '#3a6488'][i]);
-        Q(
-          c,
-          poly([
-            [x - 10, y + 2],
-            [x + w / 2, y - 36],
-            [x + w + 10, y + 2],
-          ]),
-          '#274865',
-          3,
-        );
-        B(c, x + 14, y + 26, 18, 22, '#1d3a58', 0);
-        B(c, x + w - 34, y + 26, 18, 22, '#1d3a58', 0);
-      });
-      B(c, 344, 120, 10, 440, '#5d4a44');
-      B(c, 318, 146, 62, 7, '#5d4a44');
-      L(
-        c,
-        'M-10 170 Q160 230 322 150 M-10 196 Q170 260 326 152 M-10 150 Q150 214 340 146 M376 150 Q470 190 620 120 M372 152 Q480 214 620 146',
-        '#1c2440',
-        2.4,
-      );
-      B(c, -10, 540, 620, 190, '#6a7386', 0, 0);
-      B(c, -10, 556, 620, 6, '#868fa3', 0, 0);
-      for (let i = 0; i < 5; i++) B(c, 10 + i * 128, 660, 70, 7, '#e9e2c8', 0);
-      // sari-sari store
-      B(c, 14, 300, 214, 250, '#3f8f86', 4);
-      B(c, 30, 340, 182, 118, '#ffe6a6', 0);
-      for (let i = 0; i < 9; i++) {
-        const k = A.PAPEL[i % 7];
-        B(c, 38 + i * 19, 344, 14, 24, k, 1);
-        B(c, 38 + i * 19, 372, 14, 22, A.PAPEL[(i + 3) % 7], 1);
-      }
-      B(c, 34, 426, 174, 8, P.wood, 1);
-      [44, 66, 90, 152, 176].forEach((x, i) => B(c, x, 400, 16, 26, A.PAPEL[(i * 2) % 7], 1));
-      for (let i = 0; i < 10; i++)
-        L(
-          c,
-          poly([
-            [34 + i * 20, 340],
-            [34 + i * 20, 458],
-            [34 + i * 20, 340],
-          ]),
-          '#2a5f59',
-          2,
-        );
-      B(c, 22, 458, 198, 14, P.wood);
-      Q(c, 'M0 302 L18 262 L224 262 L242 302 Z', P.pink, 5);
-      for (let i = 0; i < 6; i++)
-        Q(
-          c,
-          poly([
-            [10 + i * 38, 302],
-            [24 + i * 32, 262],
-            [40 + i * 32, 262],
-            [29 + i * 38, 302],
-          ]),
-          P.cream,
-          0,
-        );
-      B(c, 50, 268, 142, 28, P.cream, 2);
-      X(c, 'Aling Nena', 121, 283, 20, P.ink, { f: 's' });
-      // front of Andoy's house
-      B(c, 404, 190, 210, 366, '#e2a567', 5);
-      for (let i = 0; i < 9; i++)
-        L(
-          c,
-          poly([
-            [404, 226 + i * 38],
-            [614, 226 + i * 38],
-            [404, 226 + i * 38],
-          ]),
-          '#c98a4e',
-          2,
-        );
-      Q(c, 'M376 198 L420 116 L640 116 L640 198 Z', '#a0483c', 6);
-      for (let i = 0; i < 6; i++)
-        L(
-          c,
-          poly([
-            [402 + i * 40, 196],
-            [436 + i * 36, 118],
-            [402 + i * 40, 196],
-          ]),
-          '#87392f',
-          3,
-        );
-      B(c, 474, 552, 134, 16, '#a9b0bd', 2);
-      B(c, 500, 556, 82, 10, '#b5673e', 1);
-      X(c, 'Tuloy', 541, 561, 9, P.cream);
-      B(c, 424, 512, 34, 42, '#b5583c');
-      Q(
-        c,
-        'M440 514 Q404 470 416 442 Q434 470 440 498 Q436 446 452 424 Q460 466 446 502 Q464 474 480 470 Q474 498 444 514 Z',
-        P.green,
-        3,
-      );
-    },
-    c => {
-      // Sala
-      B(c, 596, -10, 650, 550, '#86c9b0', 0, 0);
-      for (let i = 0; i < 17; i++) B(c, 604 + i * 38, 0, 13, 420, '#93d3ba', 0, 1);
-      B(c, 596, 420, 650, 114, '#d9805a', 0, 0);
-      B(c, 596, 412, 650, 10, P.cream, 2, 0);
-      floor(c, 600, 640, '#c65f44', '#a84b34');
-      win(c, 716, 150, 178, 196, 1);
-      Q(c, 'M690 128 L744 128 Q742 250 700 372 L686 368 Z', P.pink, 4);
-      Q(c, 'M920 128 L866 128 Q868 250 910 372 L924 368 Z', P.pink, 4);
-      B(c, 678, 120, 254, 11, P.wood);
-      B(c, 1130, 432, 110, 116, P.wood, 4);
-      B(c, 1140, 446, 88, 40, P.wood2, 0);
-      B(c, 1140, 494, 88, 40, P.wood2, 0);
-      B(c, 1034, 150, 62, 74, P.cream, 3);
-      B(c, 1034, 150, 62, 19, P.red, 0, 1);
-      X(c, 'DISYEMBRE', 1065, 160, 9, '#fff');
-      for (let i = 0; i < 28; i++) {
-        c.fillStyle = '#b7a68b';
-        c.fillRect(1040 + (i % 7) * 7.6, 175 + ((i / 7) | 0) * 11, 4, 4);
-      }
-      L(
-        c,
-        (() => {
-          const p = new Path2D();
-          p.arc(1072.5, 210, 7, 0, TAU);
-          return p;
-        })(),
-        P.red,
-        2.4,
-      );
-      B(c, 1112, 196, 56, 68, P.wood, 3);
-      B(c, 1118, 202, 44, 56, '#cfe6ee', 0);
-      X(c, 'Barkada', 1140, 251, 9, P.ink, { f: 's' });
-      [
-        [1128, 226],
-        [1140, 222],
-        [1152, 227],
-      ].forEach(([x, y], i) => {
-        C(c, x, y, 6, ['#c08454', '#e2b080', '#b57a4c'][i], 0);
-        B(c, x - 6, y + 6, 12, 12, A.PAPEL[i], 0, 1);
-      });
-      B(c, 1184, 214, 44, 56, P.wood, 3);
-      B(c, 1189, 219, 34, 46, '#6b4a3a', 0);
-      B(c, 660, 440, 208, 74, '#c98a4e', 4);
-      B(c, 648, 420, 24, 128, P.wood, 4);
-      B(c, 856, 420, 24, 128, P.wood, 4);
-      B(c, 676, 430, 86, 62, '#f2c14e', 3);
-      B(c, 766, 430, 86, 62, '#f2c14e', 3);
-      B(c, 672, 492, 184, 28, '#e8a93c', 3);
-      [676, 846].forEach(x => B(c, x, 518, 10, 32, P.wood2));
-    },
-    c => {
-      // Kusina
-      B(c, 1236, -10, 590, 550, '#f4b48e', 0, 0);
-      for (let i = 0; i < 15; i++)
-        for (let j = 0; j < 3; j++)
-          B(c, 1244 + i * 40, 420 + j * 40, 37, 37, (i + j) % 2 ? '#fdf0d8' : '#e6d3b4', 0, 1);
-      floor(c, 1240, 580, '#8a9aa6', '#6f7f8c');
-      win(c, 1650, 164, 130, 128);
-      at(c, 1452, 232, 1, () => {
-        C(c, -34, -58, 21, P.wood, 4, 32);
-        B(c, -40, -32, 12, 122, P.wood, 3);
-        L(c, 'M22 -90 L22 -50 M34 -90 L34 -50 M46 -90 L46 -50', P.wood, 7);
-        Q(c, 'M16 -52 L52 -52 L42 -26 L42 90 L28 90 L28 -26 Z', P.wood, 3);
-      });
-      B(c, 1264, 226, 106, 324, '#e9eef0', 5);
-      L(c, 'M1264 336 L1370 336', '#b7c0c6', 3);
-      B(c, 1354, 262, 7, 48, '#9aa5ad', 1);
-      B(c, 1354, 354, 7, 80, '#9aa5ad', 1);
-      [
-        [1284, 252, 0],
-        [1306, 268, 2],
-        [1282, 288, 4],
-      ].forEach(([x, y, k]) => C(c, x, y, 6, A.PAPEL[k], 1));
-      B(c, 1306, 366, 34, 40, P.white, 1);
-      L(c, 'M1312 376 L1334 376 M1312 384 L1330 384 M1312 392 L1333 392', '#b7a68b', 2);
-      B(c, 1664, 404, 156, 146, '#c0683f', 4);
-      B(c, 1656, 394, 170, 14, '#efe7d8', 3);
-      B(c, 1674, 420, 62, 120, '#a9562f', 2);
-      B(c, 1746, 420, 62, 120, '#a9562f', 2);
-      B(c, 1690, 380, 104, 15, '#4a4655', 2);
-      [
-        [1396, 0],
-        [1590, 1],
-      ].forEach(([x, k]) => {
-        B(c, x, 420, 44, 64, k ? P.blue : P.pink, 3);
-        B(c, x - 4, 484, 52, 11, k ? P.blue : P.pink, 3);
-        B(c, x - 2, 494, 7, 56, k ? '#386cb2' : '#b82c5b', 1);
-        B(c, x + 39, 494, 7, 56, k ? '#386cb2' : '#b82c5b', 1);
-      });
-      B(c, 1410, 460, 214, 13, '#fffaf0', 3);
-      Q(
-        c,
-        'M1410 472 L1624 472 L1618 500 L1596 488 L1574 500 L1552 488 L1530 500 L1508 488 L1486 500 L1464 488 L1442 500 L1418 490 Z',
-        '#e8587a',
-        2,
-      );
-      B(c, 1426, 484, 10, 78, P.wood2);
-      B(c, 1598, 484, 10, 78, P.wood2);
-    },
-    c => {
-      // Kwarto
-      B(c, 1816, -10, 600, 550, '#a99ad6', 0, 0);
-      for (let i = 0; i < 40; i++)
-        A.star(c, 1838 + (i % 8) * 76 + (((i / 8) | 0) % 2) * 38, 60 + ((i / 8) | 0) * 82, 0.16, 0, 0);
-      floor(c, 1820, 580, '#b27a4e', '#966239');
-      win(c, 1958, 150, 150, 160);
-      B(c, 1852, 128, 74, 100, '#2e3f6e', 3);
-      X(c, 'Tugtog', 1889, 158, 17, P.gold, { f: 's' });
-      C(c, 1889, 206, 10, P.pink, 0);
-      B(c, 1846, 440, 18, 114, P.wood, 3);
-      B(c, 1858, 480, 264, 48, '#e9dfd0', 4);
-      B(c, 1864, 450, 72, 34, P.white, 3);
-      Q(c, 'M1930 470 L2126 474 L2126 532 L1926 530 Z', P.blue, 3);
-      for (let i = 0; i < 4; i++) B(c, 1950 + i * 44, 474, 16, 56, '#6da0e6', 0);
-      B(c, 2116, 462, 16, 92, P.wood, 3);
-      B(c, 1866, 528, 254, 14, P.wood2, 2);
-      B(c, 2150, 446, 74, 106, P.wood, 4);
-      B(c, 2158, 462, 58, 36, P.wood2, 0);
-      C(c, 2187, 480, 4, P.gold, 0);
-      B(c, 2146, 438, 82, 10, P.wood2, 2);
-      B(c, 2198, 398, 6, 40, '#c98f3a', 1);
-      Q(c, 'M2180 400 L2188 366 L2214 366 L2222 400 Z', P.gold, 3);
-      B(c, 2252, 210, 136, 344, '#c98a4e', 5);
-      B(c, 2262, 222, 56, 316, '#b97a40', 2);
-      B(c, 2324, 222, 56, 316, '#b97a40', 2);
-      C(c, 2312, 390, 5, P.gold, 1);
-      C(c, 2330, 390, 5, P.gold, 1);
-    },
-  ];
-  // corners and ceilings fall into shadow, and each room gets a cut cardboard edge, like looking into a box
-  const shade = (c, i) => {
-    const a = X0[i],
-      b = X0[i + 1],
-      G = (x0, y0, x1, y1, st) => {
-        const g = c.createLinearGradient(x0, y0, x1, y1);
-        st.forEach(([k, q]) => g.addColorStop(k, `rgba(22,8,38,${q})`));
-        return g;
-      };
-    if (i) {
-      c.fillStyle = G(0, 0, 0, 150, [
-        [0, 0.34],
-        [1, 0],
-      ]);
-      c.fillRect(a, 0, b - a, 150);
-      c.fillStyle = G(a, 0, a + 110, 0, [
-        [0, 0.3],
-        [1, 0],
-      ]);
-      c.fillRect(a, 0, 110, 720);
-      c.fillStyle = G(b - 110, 0, b, 0, [
-        [0, 0],
-        [1, 0.3],
-      ]);
-      c.fillRect(b - 110, 0, 110, 720);
-    }
-    c.fillStyle = G(0, 470, 0, 541, [
-      [0, 0],
-      [1, 0.2],
-    ]);
-    c.fillRect(a, 470, b - a, 71);
-    c.fillStyle = G(0, 541, 0, 590, [
-      [0, 0.3],
-      [1, 0],
-    ]);
-    c.fillRect(a, 541, b - a, 49);
-    c.fillStyle = G(0, 600, 0, 730, [
-      [0, 0],
-      [1, 0.34],
-    ]);
-    c.fillRect(a, 600, b - a, 130);
-    if (i) {
-      c.fillStyle = '#d9b27c';
-      c.fillRect(a - 1, 0, 9, 541);
-      c.fillStyle = '#b98c55';
-      for (let y = 0; y < 541; y += 7) c.fillRect(a + 1, y + wob(y, i) * 2, 5, 3);
-      c.fillStyle = '#f0d4a4';
-      c.fillRect(a - 1, 0, 1.6, 541);
-      c.fillStyle = 'rgba(22,8,38,.35)';
-      c.fillRect(a + 8, 0, 5, 541);
-    }
-  };
   // the sala tree with its ornaments only changes once a night, so it is painted once and stamped
   let dk = '',
     dc;
@@ -1394,48 +1150,141 @@
       dc.height = (400 * z) | 0;
       const g = dc.getContext('2d');
       g.setTransform(z, 0, 0, z, -820 * z, -210 * z);
-      A.tree(g, 985, 586, 0.8, 0);
-      at(g, 985, 586, 0.8, () =>
-        A.NINE.slice(0, Math.min(11, k + (k > 7 ? 3 : k > 3 ? 1 : 0))).forEach(([x, y, i, col]) =>
-          A.orn(g, i, x, y, col, 0.95),
-        ),
-      );
+      A.rich(z, () => {
+        A.tree(g, 985, 586, 0.8, 0);
+        at(g, 985, 586, 0.8, () =>
+          A.NINE.slice(0, Math.min(11, k + (k > 7 ? 3 : k > 3 ? 1 : 0))).forEach(([x, y, i, col]) =>
+            A.orn(g, i, x, y, col, 0.95),
+          ),
+        );
+      });
     }
     c.drawImage(dc, 820, 210, 330, 400);
   };
   const X0 = (A.X0 = [0, 600, 1240, 1820, 2400]);
   let baked = [],
+    making = [],
     bk = 0;
   A.bake = () => {
     const k = Math.min(R.K, 1.6);
     if (Math.abs(k - bk) < 0.06 && baked.length) return;
     bk = k;
     baked = [];
+    making = [];
   };
   R.onsize.push(() => A.bake());
   R.onlost.push(() => {
     fibre();
     baked = [];
+    making = [];
     dk = '';
+    lit0 = { id: '' };
   });
+  // paper grain over a finished sheet
+  A.grain = (g, x = 0) => {
+    g.setTransform(1, 0, 0, 1, -x, 0);
+    g.fillStyle = g.createPattern(grain, 'repeat');
+    g.globalCompositeOperation = 'overlay';
+    g.globalAlpha = 0.9;
+    g.fillRect(x, 0, g.canvas.width, g.canvas.height);
+  };
+  // a big sheet of rich paper, painted a strip at a time, so a slow phone never stops to wait for a whole street.
+  // w, h: its size in pixels. z: pixels per unit. x0: where it starts. draw(g) paints everything, light(g) the light on it
+  let desk = null;
+  const OUTDOORS = 0.9; // how strongly the light works out on the street. The same everywhere, or the joins show
+  R.onlost.push(() => (desk = null));
+  // town: where it stands in the town, so the paper grain runs on from one street into the next
+  A.sheet = ({ w, h, z, x0 = 0, town = 0, draw, light, grain = true }) => {
+    const s = R.keep(document.createElement('canvas'));
+    s.width = w;
+    s.height = h;
+    const out = s.getContext('2d'),
+      step = Math.round(150 * z);
+    let x = 0;
+    const next = () => {
+      x += step;
+      if (x < w) return false;
+      desk.forEach(d => (d.width = d.height = 1));
+      return true;
+    };
+    return {
+      s,
+      // paints one strip. True when that was the last one
+      step() {
+        if (!desk) desk = [0, 1].map(() => document.createElement('canvas'));
+        desk.forEach(d => {
+          d.width = step;
+          d.height = h;
+        });
+        const [a, b] = desk.map(d => d.getContext('2d')),
+          o = strips;
+        a.setTransform(z, 0, 0, z, -x0 * z - x, 0);
+        strips = true;
+        try {
+          A.rich(z, () => draw(a));
+        } finally {
+          strips = o;
+        }
+        if (!grain) {
+          out.drawImage(desk[0], x, 0);
+          return next();
+        }
+        // grain and light only where there is paper, not on the holes the sky shows through
+        b.fillStyle = '#000';
+        b.fillRect(0, 0, step, h);
+        b.drawImage(desk[0], 0, 0);
+        A.grain(b, x + (Math.round(town * z) % 320));
+        if (light) {
+          b.setTransform(z, 0, 0, z, -x0 * z - x, 0);
+          b.globalAlpha = OUTDOORS;
+          light(b);
+        }
+        b.setTransform(1, 0, 0, 1, 0, 0);
+        b.globalAlpha = 1;
+        b.globalCompositeOperation = 'destination-in';
+        b.drawImage(desk[0], 0, 0);
+        out.drawImage(desk[1], x, 0);
+        return next();
+      },
+    };
+  };
+  // the rooms indoors, one at a time: let go while he is far from home, painted again on the way back
+  A.roomsReady = () => {
+    if (!bk) A.bake();
+    const i = [1, 2, 3].find(i => !baked[i]);
+    if (i) roomStep(i);
+    return !i;
+  };
+  A.roomsDrop = () =>
+    [1, 2, 3].forEach(i => {
+      [baked, making].forEach(l => {
+        if (l[i]) l[i].s.width = 0;
+        delete l[i];
+      });
+    });
+  const roomStep = i => {
+    const w = X0[i + 1] - X0[i] + 2,
+      j =
+        making[i] ||
+        (making[i] = A.sheet({
+          w: (w * bk) | 0,
+          h: (720 * bk) | 0,
+          z: bk,
+          x0: X0[i],
+          town: A.TOWNX.bahay + X0[i],
+          draw: g => {
+            A.ROOMS[i](g);
+            A.roomShade(g, i);
+          },
+        }));
+    if (!j.step()) return false;
+    delete making[i];
+    baked[i] = { s: j.s, w };
+    return true;
+  };
   A.room = (c, i) => {
     if (!bk) A.bake();
-    if (!baked[i]) {
-      const w = X0[i + 1] - X0[i] + 2,
-        s = R.keep(document.createElement('canvas'));
-      s.width = (w * bk) | 0;
-      s.height = (720 * bk) | 0;
-      const g = s.getContext('2d');
-      g.setTransform(bk, 0, 0, bk, -X0[i] * bk, 0);
-      ROOMS[i](g);
-      shade(g, i);
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      g.fillStyle = g.createPattern(grain, 'repeat');
-      g.globalCompositeOperation = 'overlay';
-      g.globalAlpha = 0.9;
-      g.fillRect(0, 0, s.width, s.height);
-      baked[i] = { s, w };
-    }
+    if (!baked[i]) while (!roomStep(i));
     c.drawImage(baked[i].s, X0[i], 0, baked[i].w, 720);
   };
   // pictures for the word cards, 180 by 130. Built from the same drawings as the scenes, so new art shows up here too
@@ -1444,6 +1293,41 @@
     c.fillRect(0, 0, 180, 130);
     c.fillStyle = b;
     c.fillRect(0, 104, 180, 26);
+  };
+  // the first room has the sky behind it, so its light is painted into the paper and not over the picture
+  let lit0 = { id: '' };
+  A.room0 = (c, lm) => {
+    const id = lm.id + bk;
+    if (lit0.id !== id || !baked[0]) {
+      c.save();
+      c.beginPath();
+      c.rect(0, 0, 0, 0);
+      c.clip();
+      A.room(c, 0);
+      c.restore();
+      const b = baked[0],
+        s = lit0.s || R.keep(document.createElement('canvas')),
+        g = s.getContext('2d');
+      s.width = b.s.width;
+      s.height = b.s.height;
+      g.fillStyle = '#000';
+      g.fillRect(0, 0, s.width, s.height);
+      g.drawImage(b.s, 0, 0);
+      g.setTransform(bk, 0, 0, bk, 0, 0);
+      g.globalAlpha = OUTDOORS;
+      A.shine(g, lm, 0, b.w);
+      g.globalAlpha = 1;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalCompositeOperation = 'destination-in';
+      g.drawImage(b.s, 0, 0);
+      lit0 = { id: lm.id + bk, s };
+    }
+    c.drawImage(lit0.s, 0, 0, baked[0].w, 720);
+  };
+  // the rooms between l and r, with the night sky behind the first one
+  A.rooms = (c, l, r) => {
+    if (l < 604) A.sky(c, l, Math.min(r, 610), A.TOWNX.bahay + l);
+    for (let i = 0; i < 4; i++) if (A.X0[i] < r && A.X0[i + 1] > l) A.room(c, i);
   };
   A.WORD = {
     barkada: c => {
@@ -1513,6 +1397,7 @@
       d,
     );
   };
+  A.wob = wob;
   A.poly = poly;
   A.path = path;
   A.STAR = STAR;

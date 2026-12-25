@@ -120,7 +120,7 @@
       const l = q - cx / z,
         e = q + (w - cx) / z;
       c.translate(-q, 0);
-      for (let i = 0; i < 4; i++) if (A.X0[i] < e && A.X0[i + 1] > l) A.room(c, i);
+      A.rooms(c, l, e);
       c.fillStyle = '#16244a';
       c.globalAlpha = 0.28;
       c.fillRect(l - 4, 0, e - l + 8, 720);
