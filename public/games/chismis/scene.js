@@ -21,7 +21,7 @@ export function lay(next, n, room, who) {
   const box = { left: room.left, top: room.top, width: Math.max(LEAST, room.width), height: Math.max(LEAST, room.height) };
   street = next; const flip = box.width > box.height, at = street.at.map(([x, y]) => (flip ? [y, x] : [x, y]));
   const cols = Math.max(...at.map((a) => a[0])) + 1, rows = Math.max(...at.map((a) => a[1])) + 1;
-  size = Math.min(190, (box.width / cols) * 0.88, (box.height / (rows + 0.1)) * 0.87);
+  size = Math.min(Math.max(190, Math.min(270, innerHeight * 0.2)), (box.width / cols) * 0.88, (box.height / (rows + 0.1)) * 0.87);
   const cw = Math.min(box.width / cols, size * 1.72), ch = Math.min(box.height / rows, size * 1.6), left = box.left + (box.width - cw * cols) / 2, top = box.top + (box.height - ch * rows) / 2;
   const spot = (x, y, k) => [left + (x + 0.5 + (wave(k + n * 31) - 0.5) * 0.1) * cw, top + (y + 0.5) * ch + size * 0.42 + (wave(k * 3 + n) - 0.5) * ch * 0.06];
   spots = at.map(([x, y], k) => spot(x, y, k));
