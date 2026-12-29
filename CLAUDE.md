@@ -48,6 +48,7 @@ Static Astro site of small games. See README.md for structure and the look.
 - Every trick must work with the sound off, by touch and by keyboard. In the runaway-button rounds the button shows a letter to press when you play by keyboard.
 - Round 9 tells the truth on purpose. It is left out of the average at the end.
 - Pressing counts on the way down, not on release.
+- Sizes in style.css follow the window with no upper limit. The words are sized by their own column (`cqw`), and on tall screens the stopwatch gives way so they never reach the way home (`--home`).
 - The stopwatch is the one on the cartridge. The clock talks in short, dry lines.
 - Sounds are real recordings: `docs/stop-at-ten/sounds.md`.
 
