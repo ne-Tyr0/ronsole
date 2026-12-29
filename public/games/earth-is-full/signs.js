@@ -4,7 +4,7 @@ import { Toy, ball, slab, turn, ring, can, shift, join, spin } from './shapes.js
 const { sin, cos, PI, abs, min, max, ceil, round, exp, random } = Math;
 const col = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16) / 255), mix = (a, b, t) => a + (b - a) * t;
 export const CREAM = col('#fdeec8'), YELLOW = col('#f7bd3c'), BURNT = col('#2b1409'), PAINT = [...col('#f5b52e'), 1];
-const font = (px, bold = true) => `${bold ? 700 : 400} ${px}px Park, "Trebuchet MS", sans-serif`, RES = 2, THICK = 13;
+const font = (px, bold = true) => `${bold ? 700 : 400} ${px}px Park, "Trebuchet MS", sans-serif`, THICK = 13; let RES = 2; // dots per pixel of the lettering
 const pen = document.createElement('canvas').getContext('2d');
 const wide = (t, f) => { pen.font = f; return pen.measureText(t).width; };
 // Break text into lines that fit, then even the lines out.
@@ -86,7 +86,7 @@ export class Signs {
   say(big, small, gift) {
     const S = this.words; if (!S.gone && !S.leaving && S.key === `${big}|${small}`) return; S.key = `${big}|${small}`;
     this.plant(S, () => {
-      const W = this.W, H = this.H, land = W >= 560 && W > H, low = H <= 480 && land, side = max(14, W >= 760 && !low ? 30 : 16), most = land ? min(430, W * (low ? .34 : .38)) : min(520, W - side * 2), f1 = land ? (low ? 25 : min(42, max(26, W * .035))) * (gift ? .74 : 1) : min(46, max(28, W * .084)) * (gift ? .78 : 1), f2 = low ? 15 : W >= 760 && H > 480 ? 20 : 17.5;
+      const W = this.W, H = this.H, land = W >= 560 && W > H, low = H <= 480 && land, side = max(14, W >= 760 && !low ? 30 : 16), most = land ? min(430, low ? max(262, W * .34) : W * .38) : min(520, W - side * 2), f1 = land ? (low ? 25 : min(42, max(26, W * .035))) * (gift ? .74 : 1) : min(46, max(28, W * .084)) * (gift ? .78 : 1), f2 = low ? 15 : W >= 760 && H > 480 ? 20 : 17.5;
       const r1 = wrap(big, font(f1), most - 72), r2 = small ? wrap(small, font(f2, false), most - 88) : [], broad = max(...r1.map((t) => wide(t, font(f1)) + 72), ...r2.map((t) => wide(t, font(f2, false)) + 80)); // both planks share the posts, so they are about as wide as each other and no nail lands on a letter
       const A = this.plank({ rows: r1.map((t) => [t, f1, true]), w: broad, padx: 36, pady: low ? 11 : 15, frame: true, seed: 3, gap: 1.06, snow: true, tilt: -.006 }), B = small ? this.plank({ rows: r2.map((t) => [t, f2, false]), padx: 36, pady: 9, seed: 5, gap: 1.2, tilt: .008, w: broad - 8 }) : null;
       const foot = low ? 12 : land ? 34 : 30, w = max(A.w, B?.w || 0), gapY = 5; let y = foot; if (B) { B.y = y + B.h / 2; y += B.h + gapY; } A.y = y + A.h / 2; y += A.h;
@@ -98,7 +98,7 @@ export class Signs {
   // The notice board after a crash. o: { title, why, total, guide, share, ship(x, y, z), done }
   notice(o) {
     this.plant(this.board, () => {
-      const W = this.W, H = this.H, land = W >= 560 && W > H, low = H <= 480 && land, B = land ? min(low ? W * .47 : 440, W * .46) : min(W - 20, 440), tiny = !land && H < 600, ft = low ? 22 : min(34, max(25, B * .078)), fw = low ? 15 : 17.5, foot = low ? 6 : 16, gap = 5, U = [];
+      const W = this.W, H = this.H, land = W >= 560 && W > H, low = H <= 480 && land, B = land ? low ? max(300, W * .46) : min(440, W * .46) : min(W - 20, 440), tiny = !land && H < 600, ft = low ? 22 : min(34, max(25, B * .078)), fw = low ? 15 : 17.5, foot = low ? 6 : 16, gap = 5, U = [];
       const small = (t, seed, w) => this.plank({ rows: [[t, low ? 15 : 17, true]], w, h: 46, padx: 10, seed }), half = (B - gap) / 2, g = small(o.guide, 7, 0), s = small(o.share, 8, 0); if (g.w + s.w + gap > B) s.w = max(80, B - g.w - gap);
       const wide1 = round((B - gap) * .66 / 8) * 8, G = small(o.guide, 7, max(wide1, g.w)), Sh = small(o.share, 8, B - gap - max(wide1, g.w) - 7);
       const again = this.plank({ rows: [['Try again', low ? 24 : 29, true]], w: B, h: low ? 54 : 70, padx: 24, align: 'left', seed: 11, arrow: 36, paint: PAINT, pen: BURNT, tilt: .006, top: (x, y, z, P) => o.ship(x + P.w / 2 - (low ? 74 : 84), y - P.h / 2, z, P) });
@@ -154,6 +154,6 @@ export class Signs {
     }
     this.putStand(this.words); this.putStand(this.board);
   }
-  resize(W, H) { if (W === this.W && H === this.H) return; this.W = W; this.H = H; this.hud.key = ''; this.redo(); }
+  resize(W, H, res) { if (W === this.W && H === this.H && res === RES) return; RES = res; this.W = W; this.H = H; this.hud.key = ''; this.redo(); }
   redo() { for (const S of [this.words, this.board]) if (!S.gone && !S.leaving && S.build) { for (const P of S.planks) if (P.ink) this.stage.g.deleteTexture(P.ink); this.lay(S); } if (this.mark.n !== '') this.drawMark(); this.speaker(this.sound.on); }
 }

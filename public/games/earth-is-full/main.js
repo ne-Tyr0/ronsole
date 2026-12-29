@@ -232,7 +232,12 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && menuOpen) $('clos
 
 // ---------- Each frame ----------
 let dprs = [2, 1.6, 1.25, 1, .8], q = 0, slowFrames = 0;
-function size() { const was = `${W} ${H}`; W = $('c').clientWidth; H = $('c').clientHeight; stage.size(W, H, min(devicePixelRatio || 1, dprs[q])); if (was !== `${W} ${H}`) tidyScenes(G.n, G.mode === 'over' ? 0 : G.n + 1); signs.resize(W, H); fx.top = $('sound').offsetTop - 12; seat(); view = aim(); draw(0); }
+// The signs and words keep one readable size, so on tablets and big windows the whole page is zoomed up, and down on very small phones. W and H are the size before zooming.
+function scale() {
+  const w = innerWidth, h = innerHeight; if (!w || !h) return 1; const z = w > h ? min(3, h < 370 ? h / 370 : max(1, min(w / 1180, h / 720))) : w < 320 ? w / 320 : min(3, max(1, min(w / 440, h / 780))), e = document.documentElement;
+  document.body.style.zoom = z; e.style.setProperty('--home', `${(w <= 480 ? 122 : 156) / z}px`); e.classList.toggle('big', w / z >= 760 && h / z > 480); return z;
+}
+function size() { const was = `${W} ${H}`, z = scale(), dpr = min(devicePixelRatio || 1, dprs[q]); W = $('c').clientWidth; H = $('c').clientHeight; if (!W || !H) return; stage.size(W, H, dpr * z); if (was !== `${W} ${H}`) tidyScenes(G.n, G.mode === 'over' ? 0 : G.n + 1); signs.resize(W, H, max(2, z * min(devicePixelRatio || 1, 2))); fx.top = $('sound').offsetTop - 12; seat(); view = aim(); draw(0); }
 function aim() {
   const v = homeView(G.P, G.rule.twin), s = v.s;
   if (G.mode === 'over' && !$('end').hidden) { const e = signs.board, side = W >= 560 && W > H, l = side ? e.w + 14 : 0, w = W - l, h = side ? H : max(150, H - e.h), z = max(s * 1.25, min(w, h) / 560); return { x: l + w / 2 - G.by.x * z, y: h * .54 + G.by.y * z, s: z }; }
@@ -303,7 +308,7 @@ function draw(dt) {
     }
     if (fx.warn && G.mode === 'play') look.warn = [clock * 2.2, fx.warn.y, fx.warn.s, clamp(min(fx.warn.t * 6, (2.1 - fx.warn.t) * 4))];
   }
-  const m = signs.mark, low = G.P.id === 'globe'; m.on = !Z && G.mode === 'play'; m.r = max(31, 103 * view.s) * (low ? .8 : 1) * (1 + (calm.matches ? 0 : fx.pop * .1)); m.x = cam.x; m.y = cam.y + (low ? 262 * view.s : 0) + fx.thump * 5 * view.s;
+  const m = signs.mark, low = G.P.id === 'globe'; m.on = !Z && G.mode === 'play'; m.r = max(26, 103 * view.s) * (low ? .8 : 1) * (1 + (calm.matches ? 0 : fx.pop * .1)); m.x = cam.x; m.y = cam.y + (low ? 262 * view.s : 0) + fx.thump * 5 * view.s;
   const world = stage.list; stage.list = []; signs.put(fx.top || 0); if (fx.flown) { const f = fx.flown; putShip(0, { x: f.x, y: f.y, z: f.z, size: .68, spin: clock * 3 }); stage.put(mesh(SHIPS, 'flame'), { x: f.x, y: f.y - 28, z: f.z - 4, size: [27, 40 + random() * 18, 24], rot: [0, 0, 0] }); } const front = stage.list; stage.list = world;
   stage.draw(cam, look, { ball: fx.balls, chip: fx.chips }, front);
   if (!$('hint').hidden) $('hint').style.top = `${view.y - (R.PAD + 84) * view.s}px`; hud();
