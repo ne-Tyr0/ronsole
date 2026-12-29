@@ -78,6 +78,9 @@ export function verdict(all) {
 function end() {
   state = 'end'; root.classList.remove('small'); root.classList.add('end'); $('count').textContent = 'on average'; sound.play('gong', 0.7); const v = verdict(stops); label('Again');
   if (!v) { words('Were you even there?', 'I stopped myself most of the time.'); return; }
+  // The best run so far, for the cartridge's sticker: the average miss in every round but the honest one
+  const lied = stops.filter((s, i) => !TRICKS[i].honest), miss = lied.reduce((a, s) => a + Math.abs(s - TEN), 0) / lied.length;
+  try { const old = localStorage.getItem('stop-at-ten.best'); if (old === null || miss < +old) localStorage.setItem('stop-at-ten.best', miss); } catch {}
   watch.time(v.mean); spin(v.mean); const off = (s) => `${Math.abs(s - TEN).toFixed(2)} ${s < TEN ? 'early' : 'late'}`, age = `${v.years} years${v.months ? ` and ${v.months} month${v.months > 1 ? 's' : ''}` : ''}`;
   words(Math.abs(v.mean - TEN) < 0.05 ? 'Your ten seconds is ten seconds.' : `Your ten seconds is ${v.mean.toFixed(2)}.`);
   const lines = [Math.abs(v.mean - TEN) < 0.05 ? 'Are you a clock?' : `On your 80th birthday, the clock in your head will say ${age}.`, v.worst.i ? `What got you most: ${NAMES[v.worst.i]}. ${off(v.worst.s)}.` : `You did worst when I left you alone. ${off(v.worst.s)}.`];

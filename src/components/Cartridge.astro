@@ -22,10 +22,13 @@ const [x, y, w, h] = toy.screen ?? [];
         <span class="pins" aria-hidden="true"></span>
       </>
     )}
+    <span class="sticker" aria-hidden="true" hidden></span>
   </span>
   <h2 class="unseen">{toy.title}</h2>
+  <span class="unseen said"></span>
   <span class="blurb"><span>{toy.blurb}</span></span>
 </a>
 <script>
   import '../scripts/previews.js';
+  import '../scripts/scores.js';
 </script>

@@ -35,6 +35,9 @@ And its cartridge, `cart.svg`. This is where a game gets its own look: shape, ma
   going down), `c-lift` (rises), `c-hand` (spins), `c-ring` (blinks), and the pair `c-off` / `c-on` (swaps one for the other).
 - Without a `cart.svg` the game gets a plain cartridge in its `color`, with `label.svg` (`0 0 200 140`) on it if there is one.
 
+For a best score on the cartridge, add `best.js`: its default export reads the game's own save from `localStorage` and returns a
+few words (`Best 1.2K`), or nothing. The days-in-a-row streak under it needs no file.
+
 For gameplay on hover, add `preview.webm` (silent, a few seconds, under 1 MB) and say where it plays on the cartridge with
 `"screen": [x, y, width, height]` in `meta.json`. It is not downloaded before the pointer or keyboard focus gets there.
 
@@ -59,6 +62,7 @@ design/             the vibe test the look came from
 ## Look
 
 - The home page is a table with cartridges lying on it. Nothing else is on it but the name, the light and the dots.
+- A cartridge you have played wears a paper sticker: your best and your streak (`src/scripts/scores.js`). A new visitor's table is bare.
 - Black, white and grey only, following the system theme. The bulb overrides it. All colour comes from the games.
 - Everything on the table is drawn in the same wobbly ink as the wordmark (`src/components/Wordmark.astro`). Each cartridge is its
   own object and gets that outline from `tools/ink.py`.
