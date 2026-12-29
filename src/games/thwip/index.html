@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <base href="/games/thwip/">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/DepartureMono-Regular.woff2">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Thwip</title>
 <style>
   /* ---- design tokens ---------------------------------------------------
@@ -37,8 +37,11 @@
      * scale (10/12/14/18/26) was not on the grid at any setting. */
     --t-micro: 11px; --t-small: 11px; --t-body: 11px;
     --t-lead: 22px;  --t-head: 33px;  --t-display: 44px; --t-mark: 110px;
+    /* set by typeScale(): how much menus are enlarged, and 1% of the window inside that */
+    --z: 1; --vw: 1vw; --vh: 1vh;
   }
   * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overscroll-behavior: none; }
   html, body {
     margin: 0; padding: 0; height: 100%; overflow: hidden;
     background: var(--bg); color: var(--ink);
@@ -52,10 +55,11 @@
     font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
   }
-  #game { display: block; width: 100vw; height: 100vh; cursor: none; }
+  #game { display: block; width: 100%; height: 100vh; height: 100dvh; cursor: none; touch-action: none; }
   #game.uiMode { cursor: default; }
   ::selection { background: var(--live); color: var(--bg); }
-  button, input { -webkit-tap-highlight-color: transparent; }
+  button, input { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  button, .tkey, canvas { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   :focus-visible { outline: 2px solid var(--live); outline-offset: 3px; }
 
   /* The game is always running behind these, so a screen is a scrim and not a
@@ -72,7 +76,7 @@
     background: linear-gradient(90deg, rgba(6,7,15,0.95) 0%, rgba(6,7,15,0.88) 30%, rgba(6,7,15,0.34) 58%, rgba(6,7,15,0.10) 100%);
   }
   .screen.on { display: flex; }
-  .panel { width: min(920px, 94vw); max-height: 94vh; overflow: auto; padding: 26px 30px; }
+  .panel { width: min(920px, calc(94 * var(--vw))); max-height: calc(94 * var(--vh)); overflow: auto; overscroll-behavior: contain; padding: 26px 30px; zoom: var(--z); }
   .panel::-webkit-scrollbar { width: 8px; }
   .panel::-webkit-scrollbar-thumb { background: var(--hair); }
 
@@ -80,9 +84,9 @@
    * A column of big words down the left, because this is a game and not a
    * pricing page. What a mode does is said once, underneath, for the one you
    * are pointing at. */
-  .panel.menu { width: min(600px, 94vw); padding: 0 24px 0 clamp(24px, 6vw, 96px); }
+  .panel.menu { width: min(600px, calc(94 * var(--vw))); padding: 0 24px 0 clamp(24px, calc(6 * var(--vw)), 96px); }
   h1 {
-    margin: 0 0 clamp(20px, 5vh, 48px); font-size: var(--t-mark); font-weight: 400;
+    margin: 0 0 clamp(20px, calc(5 * var(--vh)), 48px); font-size: var(--t-mark); font-weight: 400;
     letter-spacing: 0.02em; line-height: 0.8;
     text-shadow: 5px 5px 0 var(--warn);
   }
@@ -94,11 +98,9 @@
     padding: 9px 14px 9px 0; cursor: pointer; position: relative;
     transition: padding-left .12s cubic-bezier(.2,.9,.3,1), background .12s;
   }
-  .item:hover, .item:focus-visible, .card.mode:hover, .card.mode:focus-visible {
+  :where(html:not(.touch)) .item:hover, .item:focus-visible, :where(html:not(.touch)) .card.mode:hover, .card.mode:focus-visible {
     background: var(--ink); color: var(--bg); padding-left: 14px; outline: none; transform: none;
   }
-  .needs { display: none; margin: 0 0 22px; color: var(--gold); font-size: var(--t-small); line-height: 1.6; }
-  @media (hover: none) and (pointer: coarse) { .needs { display: block; } }
   .card.mode .t { font-size: var(--t-head); line-height: 1; margin: 0; flex: 1; letter-spacing: 0; }
   .card.mode .prog { font-size: var(--t-small); white-space: nowrap; }
   .card.mode .sub, .card.mode .d, .card.mode .facts, .card.mode .track { display: none; }
@@ -109,7 +111,7 @@
   .about b { color: var(--ink); font-weight: 400; }
   .about .facts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .fact { border: 1px solid var(--hair); padding: 2px 7px; white-space: nowrap; }
-  @media (max-height: 640px) { .about { display: none; } h1 { margin-bottom: 14px; } }
+  @media (max-height: 640px) and (orientation: landscape) { .about { display: none; } h1 { margin-bottom: 14px; } }
   /* too low for the words to go under the way home in the corner, so they go beside it */
   @media (max-height: 560px) { .panel.menu { padding-left: 128px; } }
 
@@ -117,15 +119,15 @@
    * Sized so a five-map unlock block lands as one row of five rather than
    * wrapping to 4 + 1, which reads as a mistake. auto-fit (not auto-fill)
    * so the three-map modes stretch to fill instead of leaving dead tracks. */
-  #levelPanel { width: min(1240px, 96vw); }
-  .levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 44vw), 1fr)); gap: 10px; }
+  #levelPanel { width: min(1240px, calc(96 * var(--vw))); }
+  .levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, calc(44 * var(--vw))), 1fr)); gap: 10px; }
   .card {
     background: rgba(12, 15, 30, 0.90); border: 1px solid var(--hair);
     padding: 10px 12px; cursor: pointer; text-align: left;
     color: inherit; font: inherit; display: flex; flex-direction: column; gap: 6px;
     transition: transform .1s cubic-bezier(.2,.9,.3,1), border-color .1s, background .1s;
   }
-  .card:hover, .card:focus-visible {
+  :where(html:not(.touch)) .card:hover, .card:focus-visible {
     border-color: var(--ink); transform: translateY(-3px); background: #1a2140; outline: none;
   }
   .card:active { transform: translateY(0); }
@@ -159,7 +161,7 @@
    * they carry almost no weight and no per-card lock text — the block header
    * states the rule once instead of repeating it five times. */
   .card.locked { opacity: 0.42; cursor: not-allowed; }
-  .card.locked:hover { border-color: var(--hair); transform: none; background: rgba(12,15,30,0.9); }
+  :where(html:not(.touch)) .card.locked:hover { border-color: var(--hair); transform: none; background: rgba(12,15,30,0.9); }
 
   /* ---- block headers ---------------------------------------------------- */
   .block { margin: 16px 0 8px; display: flex; align-items: baseline; gap: 12px; }
@@ -180,7 +182,7 @@
     background: none; border: 0; color: var(--faint); font: inherit;
     font-size: var(--t-micro); cursor: pointer; padding: 2px 0 10px; letter-spacing: 0.02em;
   }
-  .back:hover { color: var(--live); }
+  :where(html:not(.touch)) .back:hover { color: var(--live); }
   kbd { font: inherit; }
 
   /* ---- key legend ------------------------------------------------------- */
@@ -204,7 +206,7 @@
   /* ---- results ---------------------------------------------------------- */
   #results { background: rgba(6, 7, 15, 0.42); }
   #results .panel {
-    position: relative; width: min(560px, 94vw); padding: 26px 32px 28px;
+    position: relative; width: min(560px, calc(94 * var(--vw))); padding: 26px 32px 28px;
     background: rgba(8, 10, 22, 0.95); border: 1px solid var(--hair); overflow: visible;
   }
   #results .panel.in { animation: card .34s cubic-bezier(.16,1,.3,1) both; }
@@ -248,9 +250,9 @@
     padding: 12px 18px; cursor: pointer; letter-spacing: 0.02em;
     transition: border-color .12s, color .12s, background .12s;
   }
-  .btn:hover { border-color: var(--live); color: var(--ink); background: rgba(23,195,178,0.08); }
+  :where(html:not(.touch)) .btn:hover { border-color: var(--live); color: var(--ink); background: rgba(23,195,178,0.08); }
   .btn.primary { background: var(--ok); border-color: var(--ok); color: #04140f; }
-  .btn.primary:hover { background: #3cf0c0; border-color: #3cf0c0; color: #04140f; }
+  :where(html:not(.touch)) .btn.primary:hover { background: #3cf0c0; border-color: #3cf0c0; color: #04140f; }
   .btn.primary kbd { color: rgba(4,20,15,0.7); }
   .btn kbd { color: var(--faint); font: inherit; margin-left: 7px; }
   .hint { margin-top: 16px; font-size: var(--t-small); color: var(--faint); line-height: 1.6; }
@@ -259,10 +261,10 @@
    * Two columns of rows: label + explanation on the left, the control on the
    * right. Every option carries a one-line reason, because "shadows: medium"
    * with no context makes people guess. */
-  #setPanel { width: min(860px, 96vw); height: 90vh; }
+  #setPanel { width: min(860px, calc(96 * var(--vw))); height: calc(90 * var(--vh)); }
   .tabs { display: flex; gap: 4px; flex-wrap: wrap; margin: 6px 0 14px; border-bottom: 1px solid var(--hair); }
   .tab { background: none; border: 0; color: var(--dim); font: inherit; font-size: var(--t-lead); padding: 8px 14px 10px; cursor: pointer; }
-  .tab:hover { color: var(--ink); }
+  :where(html:not(.touch)) .tab:hover { color: var(--ink); }
   .tab.on { background: var(--ink); color: var(--bg); }
   .slide { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
   .slide output { width: 3ch; text-align: right; font-size: var(--t-small); }
@@ -280,7 +282,7 @@
   .pad.dub { border-color: var(--gold); } .pad.live { border-color: var(--warn); background: rgba(255,84,112,0.18); }
   .padhit, .padrec { background: none; border: 0; color: var(--ink); font: inherit; font-size: var(--t-small); cursor: pointer; padding: 10px; }
   .padhit { flex: 1; text-align: left; min-width: 0; }
-  .padhit:hover, .padrec:hover { background: var(--ink); color: var(--bg); }
+  :where(html:not(.touch)) .padhit:hover, :where(html:not(.touch)) .padrec:hover { background: var(--ink); color: var(--bg); }
   .padhit:active { background: var(--live); }
   .padrec { color: var(--warn); } .padnote { font-size: var(--t-micro); color: var(--gold); white-space: nowrap; }
   .presets { display: flex; gap: 7px; margin: 4px 0 18px; flex-wrap: wrap; }
@@ -289,7 +291,7 @@
     font: inherit; font-size: var(--t-micro); letter-spacing: 0.02em;
     padding: 8px 14px; cursor: pointer;
   }
-  .preset:hover { border-color: var(--live); color: var(--ink); }
+  :where(html:not(.touch)) .preset:hover { border-color: var(--live); color: var(--ink); }
   .preset.on { border-color: var(--live); color: var(--live); }
 
   .sgroup {
@@ -306,20 +308,20 @@
     font: inherit; font-size: var(--t-micro); padding: 8px 11px; cursor: pointer;
     letter-spacing: 0.08em; min-width: 42px;
   }
-  .opt:hover { border-color: var(--live); color: var(--ink); }
+  :where(html:not(.touch)) .opt:hover { border-color: var(--live); color: var(--ink); }
   .opt.on { border-color: var(--ink); color: var(--bg); background: var(--ink); }
   /* a non-host sees the host's choices but cannot move them */
   .opt.ro { cursor: default; opacity: 0.75; }
-  .opt.ro:hover { border-color: var(--hair); color: var(--dim); }
-  .opt.ro.on:hover { border-color: var(--ink); color: var(--bg); }
+  :where(html:not(.touch)) .opt.ro:hover { border-color: var(--hair); color: var(--dim); }
+  :where(html:not(.touch)) .opt.ro.on:hover { border-color: var(--ink); color: var(--bg); }
 
   /* ---- multiplayer ------------------------------------------------------
    * Same furniture as the rest of the UI. The only new idea is the address
    * block, which has one job: be readable from the other side of a sofa. */
-  #netFront, #netJoin { width: min(720px, 94vw); }
-  #netLobby { width: min(920px, 94vw); }
+  #netFront, #netJoin { width: min(720px, calc(94 * var(--vw))); }
+  #netLobby { width: min(920px, calc(94 * var(--vw))); }
   .preset.live { border-color: rgba(23,195,178,0.45); color: var(--live); }
-  .preset.live:hover { background: rgba(23,195,178,0.10); }
+  :where(html:not(.touch)) .preset.live:hover { background: rgba(23,195,178,0.10); }
 
   .hostbox { margin-top: 6px; }
   .netnote {
@@ -375,7 +377,7 @@
   .prow .tag.you { color: var(--live); border-color: rgba(23,195,178,0.4); }
 
   /* ---- match results ---------------------------------------------------- */
-  #matchResults .panel { width: min(760px, 94vw); text-align: center; }
+  #matchResults .panel { width: min(760px, calc(94 * var(--vw))); text-align: center; }
   #matchResults h2 { font-size: var(--t-lead); letter-spacing: 0.02em; margin: 0; color: var(--dim); }
   .mrsub { font-size: var(--t-micro); color: var(--faint); letter-spacing: 0.02em; margin: 8px 0 22px; }
   .teamclock { font-size: var(--t-clock, 66px); line-height: 1; color: var(--ok); letter-spacing: 0.02em; }
@@ -399,15 +401,90 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01s !important; transition-duration: .01s !important; }
   }
+
+  /* ---- touch ------------------------------------------------------------
+   * .touch is on <html> while a finger is the last thing that was used. */
+  .touch .card:active, .touch .item:active, .touch .btn:active, .touch .opt:active, .touch .preset:active,
+  .touch .tab:active, .touch .back:active { background: var(--ink); color: var(--bg); }
+  .touch .card:active * , .touch .item:active * { color: inherit; }
+  .touch kbd, .touch #btnSettings span, .touch #pause .item span { display: none; }
+  .touch .back { padding: 14px 24px 14px 0; }
+  .touch .opt, .touch .preset { min-height: 40px; }
+  .touch input[type=range] { height: 40px; }
+  .touch .namebox, .touch .joinbox { font-size: max(16px, var(--t-small)); }
+
+  #touch { display: none; }
+  .touch[data-scene=play] #touch { display: block; }
+  .tkey, #tpause {
+    --k: clamp(60px, 17vmin, 88px);
+    position: fixed; margin: 0; padding: 0; box-sizing: border-box; border: 2px solid rgba(232,236,255,0.55);
+    background: rgba(6,7,15,0.42); color: var(--ink); font: inherit; font-size: var(--t-lead); line-height: 1;
+    display: flex; align-items: center; justify-content: center; touch-action: none; cursor: pointer;
+  }
+  /* the hit area is wider than the drawing: thumbs drift */
+  .tkey::before { content: ''; position: absolute; inset: -14px; }
+  #tmove { left: calc(16px + env(safe-area-inset-left, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); width: calc(var(--k) * 2); height: var(--k); }
+  #tmove i { position: relative; flex: 1; height: 100%; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  #tmove i + i { border-left: 2px solid rgba(232,236,255,0.25); }
+  #tmove svg { width: 38%; fill: currentColor; }
+  #tjump, #tslow { right: calc(16px + env(safe-area-inset-right, 0px)); width: calc(var(--k) * 1.25); }
+  #tjump { bottom: calc(18px + env(safe-area-inset-bottom, 0px)); height: var(--k); }
+  #tslow { display: none; bottom: calc(34px + var(--k) + env(safe-area-inset-bottom, 0px)); height: calc(var(--k) * 0.7); --left: 100%;
+    background: linear-gradient(to right, rgba(23,195,178,0.55) var(--left), rgba(6,7,15,0.42) 0); }
+  .slowmo #tslow { display: flex; }
+  #tslow::before { inset: -12px -14px -2px; }
+  #tslow.dry { border-color: var(--warn); color: var(--warn); }
+  #tjump.on, #tslow.on, #tmove.l i:first-child, #tmove.r i:last-child { background: rgba(232,236,255,0.9); color: var(--bg); }
+  #tpause { top: calc(10px + env(safe-area-inset-top, 0px)); right: calc(10px + env(safe-area-inset-right, 0px)); width: 44px; height: 44px; }
+  #tpause svg { width: 18px; fill: currentColor; }
+
+  /* ---- small windows ---------------------------------------------------- */
+  @media (max-width: 640px) {
+    .panel { padding: 20px 16px; }
+    .srow { flex-direction: column; gap: 10px; }
+    .srow .ctl { justify-content: flex-start; }
+  }
+  /* a phone on its side: the times on the left, the small print on the right */
+  @media (max-height: 480px) and (orientation: landscape) {
+    #results { box-sizing: border-box; padding-top: 48px; }
+    #results .panel { width: min(640px, calc(94 * var(--vw))); padding: 14px 20px 16px; display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(5, auto) 1fr auto; column-gap: 26px; }
+    #results .panel > * { grid-column: 1; }
+    #results .rows { grid-column: 2; grid-row: 1 / 8; margin: 26px 0 0; }
+    #results .row { padding: 5px 0; }
+    #results .btns { grid-row: 7; margin-top: 10px; }
+    #results .bigtime { margin: 8px 0 4px; font-size: min(var(--t-clock, 66px), 46px); }
+    #results .par { margin: 8px 0 2px; }
+    #results .delta { margin-top: 4px; }
+    #results .stamp { top: -22px; right: -8px; font-size: 32px; }
+  }
+  @media (max-height: 340px) and (orientation: landscape) {
+    #results .panel { padding: 12px 16px; column-gap: 18px; }
+    #results h2 { font-size: var(--t-body); }
+    #results .bigtime { font-size: 34px; margin: 6px 0 2px; }
+    #results .rows { margin-top: 20px; }
+    #results .row { padding: 4px 0; gap: 8px; }
+    #results .btns { flex-wrap: nowrap; gap: 6px; }
+    #results .btns .btn { padding-left: 9px; padding-right: 9px; white-space: nowrap; }
+  }
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
 
+<div id="touch">
+  <div class="tkey" id="tmove" role="group" aria-label="Run left or right">
+    <i><svg viewBox="0 0 5 7" shape-rendering="crispEdges"><path d="M4 0h1v7H4V6H3V5H2V4H1V3h1V2h1V1h1z"/></svg></i>
+    <i><svg viewBox="0 0 5 7" shape-rendering="crispEdges"><path d="M1 0H0v7h1V6h1V5h1V4h1V3H3V2H2V1H1z"/></svg></i>
+  </div>
+  <button class="tkey" id="tslow" type="button">SLOW</button>
+  <button class="tkey" id="tjump" type="button">JUMP</button>
+  <button id="tpause" type="button" aria-label="Pause"><svg viewBox="0 0 6 6" shape-rendering="crispEdges"><path d="M0 0h2v6H0zM4 0h2v6H4z"/></svg></button>
+</div>
+
 <div id="title" class="screen on">
   <div class="panel menu" id="modePanel">
     <h1>Thwip</h1>
-    <p class="needs">Needs a keyboard and a mouse. Try it on a computer.</p>
     <div class="modes" id="modeList"></div>
     <div class="menugap"></div>
     <button class="item" id="btnSettings">SETTINGS<span>O</span></button>
@@ -558,6 +635,6 @@
      a new one is a file and a script tag; modes/match.js must come first. -->
 <!-- Local/LAN multiplayer. All three are safe to delete: without them the
      title screen loses its MULTIPLAYER button and nothing else changes. -->
-<script src="thwip.js?c7697273"></script>
+<script src="thwip.js?5833d3ab"></script>
 </body>
 </html>

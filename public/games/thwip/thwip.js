@@ -862,6 +862,15 @@
         'Nothing you need to see is lost.'
     },
     hints: { kind: 'bool', def: true, label: 'LEVEL HINTS', help: 'The tip that fades in at the start of a map.' },
+    /* The same help, kept apart for touch screens: a fingertip covers the ring
+     * it is pointing at, so it starts higher there and leaves a mouse alone. */
+    touchAssist: {
+      kind: 'pick', def: 2, label: 'AIM ASSIST',
+      opts: T.Aim.LEVELS.map(function (l) { return [l.id, l.name]; }),
+      help: 'Bends a near miss toward a ring you could really have hit. Never ' +
+        'toward enemies, never through a wall. Runs are marked by how much ' +
+        'you leaned on it, not by this setting.'
+    },
     aimAssist: {
       kind: 'pick', def: 0, label: 'AIM ASSIST',
       /* Built from js/aim.js rather than written out again. Two hand-kept
@@ -6910,7 +6919,10 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
     base: function (view, level) {
       var z = view.h / (level.axis === 'y' ? C.VIEW_H_TALL : C.VIEW_H);
       // a tower is framed by width as well: seeing both faces is the point
-      if (level.corridor) z = Math.min(z, view.w / (level.corridor + 260));
+      // on a phone that makes ants of everybody, so there it follows you across
+      if (level.corridor) z = Math.min(z, Math.max(view.w / (level.corridor + 260), Math.min(0.6, view.w / 760)));
+      // and an upright phone, or there is no seeing the next ring
+      else z = Math.min(z, view.w / 550);
       return z;
     },
     snap: function (cam, world, view) {
@@ -8528,9 +8540,44 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
     ctx.restore();
   }
 
+  /* ---- fitting the window ------------------------------------------------
+   * The HUD and the menus are laid out at one size and enlarged together on
+   * big windows, so a 4K screen reads like a laptop. T.uiScale is how much. */
+  T.crisp = function (want, dpr) { return Math.max(1, Math.round(want * dpr / 11)) * 11 / dpr; };
+  T.uiScale = function (view) {
+    var u = Math.max(Math.min(view.w / 1280, view.h / 720), Math.min(view.w / 700, view.h / 900));
+    return u < 1.1 ? 1 : Math.min(3, u);
+  };
+  /* Room the touch buttons take, in page pixels: up from the bottom, in from
+   * each side, and in from the top right corner. All zero with a mouse. */
+  T.keep = { bottom: 0, stack: 0, left: 0, right: 0, corner: 0 };
+  var NOKEEP = T.keep, HV = {};
+  function hudView(view) {
+    var u = T.uiScale(view), k = T.touch ? T.keep : NOKEEP;
+    HV.u = u; HV.w = view.w / u; HV.h = view.h / u; HV.dpr = (view.dpr || 1) * u;
+    HV.touch = !!T.touch;
+    HV.tight = HV.w < 560;        // an upright phone: the clock gets its own row
+    HV.bottom = k.bottom / u; HV.stack = k.stack / u; HV.left = k.left / u; HV.right = k.right / u; HV.corner = k.corner / u;
+    return HV;
+  }
+  function hudSize(size) {
+    var u = HV.u || 1;
+    return T.crisp((size === 11 ? 14 : size) * u, Math.min(2, global.devicePixelRatio || 1)) / u;
+  }
+  function hudWidth(ctx, s, size) { ctx.font = fontStr(hudSize(size)); return ctx.measureText(s).width; }
+  function hudLines(ctx, s, size, room) {
+    var out = [], line = '';
+    s.split(' ').forEach(function (w) {
+      var next = line ? line + ' ' + w : w;
+      if (line && hudWidth(ctx, next, size) > room) { out.push(line); line = w; } else line = next;
+    });
+    out.push(line);
+    return out;
+  }
+
   /* ---- HUD ------------------------------------------------------------- */
   function hudText(ctx, s, x, y, size, color, align, weight) {
-    ctx.font = fontStr(size, weight);
+    ctx.font = fontStr(hudSize(size), weight);
     ctx.textAlign = align || 'left';
     ctx.fillStyle = color;
     ctx.fillText(s, x, y);
@@ -8555,7 +8602,7 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
   function drawParBar(ctx, view, world, t, ace) {
     var par = world.level.par;
     if (!par) return;
-    var w = 220, h = 6, x = Math.round(view.w * 0.5 - w * 0.5), y = 66;
+    var w = 220, h = 6, x = Math.round(view.w * 0.5 - w * 0.5), y = view.tight ? 104 : 66;
     var span = par[2] * 1.1;
     function px(v) { return Math.min(w, v / span * w); }
 
@@ -8581,7 +8628,7 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
    * session — the high-water mark is the only thing a lost climb leaves you.
    * Sits below the top-right corner so it never collides with it. */
   function drawAltimeter(ctx, view, world) {
-    var h = Math.min(320, view.h - 230), x = view.w - 34, y = 110;
+    var h = Math.max(40, Math.min(320, view.h - 230, view.h - view.stack - (view.tight && view.touch ? 230 : 160))), x = view.w - 34, y = 110;
     var now = M.clamp(world.height() / world.level.climb, 0, 1);
     var best = M.clamp(world.sessionHeight() / world.level.climb, 0, 1);
 
@@ -8625,7 +8672,7 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
       ctx.fillStyle = plumGrad;
       ctx.fillRect(0, 0, view.w, view.h);
       ctx.globalAlpha = 1;
-      hudText(ctx, 'FALLING', view.w * 0.5, 108, 22,
+      hudText(ctx, 'FALLING', view.w * 0.5, view.tight ? 160 : 108, 22,
         rgba('255,84,112', 0.85 * pl), 'center');
     }
 
@@ -8682,37 +8729,45 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
      * just as well, and costs one more fillText. */
     var clockCol = world.state === 'clear' ? P.goal : P.ink;
     var clock = M.fmtTime(t);
-    hudText(ctx, clock, view.w * 0.5 + 3, 53, 44, 'rgba(0,0,0,0.75)', 'center');
-    hudText(ctx, clock, view.w * 0.5, 50, 44, clockCol, 'center');
+    var cs = view.tight ? 33 : 44, cy = view.tight ? 92 : 50;
+    hudText(ctx, clock, view.w * 0.5 + 3, cy + 3, cs, 'rgba(0,0,0,0.75)', 'center');
+    hudText(ctx, clock, view.w * 0.5, cy, cs, clockCol, 'center');
     if (world.penalty > 0) {
-      hudText(ctx, '+' + world.penalty.toFixed(0) + 's', view.w * 0.5 + 126, 50, 22, P.hazard, 'left');
+      hudText(ctx, '+' + world.penalty.toFixed(0) + 's', view.w * 0.5 + (view.tight ? 95 : 126), cy, 22, P.hazard, 'left');
     }
     if (mode.scoring === 'medals') drawParBar(ctx, view, world, t, ui.ace);
 
     /* ---- top left: where am I ------------------------------------------ */
     // below the way home, which floats in the corner
-    hudText(ctx, world.level.name, 20, 82, 22, P.ink);
-    hudText(ctx, 'BEST ' + (ui.best ? M.fmtTime(ui.best) : '--:--.--'), 20, 102, 11, HUD_DIM);
+    var bestSay = 'BEST ' + (ui.best ? M.fmtTime(ui.best) : '--:--.--');
+    if (view.tight) hudText(ctx, bestSay, view.w * 0.5, 130, 11, HUD_DIM, 'center');
+    else {
+      hudText(ctx, world.level.name, 20, 82, view.w < 820 ? 11 : 22, P.ink);
+      hudText(ctx, bestSay, 20, 102, 11, HUD_DIM);
+    }
 
     /* ---- top right: whatever this mode actually scores you on ---------- */
+    var rx = view.w - 20 - view.corner;
     if (mode.scoring === 'grade') {
       var air = world.airRatio();
-      hudText(ctx, world.grade(), view.w - 20, 50, 44, air >= 0.92 ? P.gold : air > 0.8 ? P.goal : P.ink, 'right');
-      hudText(ctx, 'AIR ' + Math.round(air * 100) + '%', view.w - 20, 72, 11, HUD_DIM, 'right');
+      hudText(ctx, world.grade(), rx, view.tight ? 40 : 50, view.tight ? 33 : 44, air >= 0.92 ? P.gold : air > 0.8 ? P.goal : P.ink, 'right');
+      hudText(ctx, 'AIR ' + Math.round(air * 100) + '%', rx, view.tight ? 60 : 72, 11, HUD_DIM, 'right');
     } else if (mode.scoring === 'medals' && world.deaths) {
-      hudText(ctx, String(world.deaths), view.w - 20, 44, 33, P.hazard, 'right');
-      hudText(ctx, world.deaths === 1 ? 'DEATH' : 'DEATHS', view.w - 20, 62, 11, HUD_DIM, 'right');
+      hudText(ctx, String(world.deaths), rx, 40, 33, P.hazard, 'right');
+      hudText(ctx, world.deaths === 1 ? 'DEATH' : 'DEATHS', rx, 60, 11, HUD_DIM, 'right');
     }
     if (mode.scoring === 'altitude') drawAltimeter(ctx, view, world);
 
     /* ---- bottom left: momentum, and the chain that is feeding it -------- */
     var sp = M.clamp(p.speed() / 1300, 0, 1), by = view.h - 30;
+    // thumbs own the bottom corners on a touch screen, so it moves up top
+    if (view.touch) by = view.tight ? 146 : 116;
     ctx.fillStyle = 'rgba(6,7,15,0.55)';
     ctx.fillRect(18, by - 2, 136, 10);
     ctx.fillStyle = sp > 0.82 ? P.accent : P.body;
     ctx.fillRect(20, by, 132 * sp, 6);
     if (ui.chain > 1) {
-      hudText(ctx, 'x' + ui.chain, 20, by - 12, 33, ui.chain >= 10 ? P.accent : ui.chain >= 5 ? P.gold : P.ink);
+      hudText(ctx, 'x' + ui.chain, 20, view.touch ? by + 38 : by - 12, 33, ui.chain >= 10 ? P.accent : ui.chain >= 5 ? P.gold : P.ink);
     }
 
     // death curtain: brief, and it says why
@@ -8743,17 +8798,27 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
      * advice, then gets out of the way for good. */
     if (world.state === 'playing' && !world.deaths && world.runTime < 6) {
       var ra = world.runTime;
+      /* Between the thumbs if there is room for words there, above them if
+       * not. Long names shrink and long advice takes more lines. */
+      var side = Math.max(view.left, view.right), room = view.w - 2 * side - 40, lift = 0;
+      if (side && room < 240) { room = view.w - 32; lift = view.bottom; }
+      var hint = Q.hints && !ui.teach && world.level.hint ? hudLines(ctx, T.words(world.level.hint), 11, Math.min(room, 900)) : null;
+      var lh = Math.round(hudSize(11) * 1.4), low = view.h - 30 - lift - (hint ? (hint.length - 1) * lh : 0);
       if (ra < 1.9) {
+        var ns = 44;
+        while (ns > 11 && hudWidth(ctx, world.level.name, ns) > room) ns -= 11;
         var tin = 1 - Math.pow(1 - M.clamp(ra / 0.28, 0, 1), 3);
         ctx.globalAlpha = tin * M.clamp((1.9 - ra) / 0.4, 0, 1);
-        hudText(ctx, world.level.name, view.w * 0.5 + 4, view.h - 62 + (1 - tin) * 30, 44, '#06070f', 'center');
-        hudText(ctx, world.level.name, view.w * 0.5, view.h - 66 + (1 - tin) * 30, 44, P.ink, 'center');
+        hudText(ctx, world.level.name, view.w * 0.5 + 4, low - 32 + (1 - tin) * 30, ns, '#06070f', 'center');
+        hudText(ctx, world.level.name, view.w * 0.5, low - 36 + (1 - tin) * 30, ns, P.ink, 'center');
         ctx.globalAlpha = 1;
       }
-      if (Q.hints && !ui.teach && world.level.hint) {
+      if (hint) {
         ctx.globalAlpha = M.clamp((6 - ra) / 1.5, 0, 1);
-        hudText(ctx, world.level.hint, view.w * 0.5 + 1, view.h - 29, 11, '#06070f', 'center');
-        hudText(ctx, world.level.hint, view.w * 0.5, view.h - 30, 11, P.ink, 'center');
+        for (var hi = 0; hi < hint.length; hi++) {
+          hudText(ctx, hint[hi], view.w * 0.5 + 1, low + hi * lh + 1, 11, '#06070f', 'center');
+          hudText(ctx, hint[hi], view.w * 0.5, low + hi * lh, 11, P.ink, 'center');
+        }
         ctx.globalAlpha = 1;
       }
     }
@@ -9081,7 +9146,7 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
       } else drawPlayer(ctx, me, time, alpha);
     }
     if (Juice) Juice.drawFront(ctx);
-    if (ui.teach) drawTeach(ctx, me, ui.teach, alpha, time);
+    if (ui.teach) drawTeach(ctx, me, ui.teach, alpha, time, cam, view);
     if (ui.aim && world.state === 'playing' && me.active()) {
       drawReticle(ctx, world, ui.aim, view);
     }
@@ -9090,19 +9155,30 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
 
     if (Juice && world.state === 'playing') Juice.drawSpeed(ctx, view, me, time);
     if (!ui.attract && !ui.quiet) {
-      drawHud(ctx, view, world, ui);
+      var hv = hudView(view);
+      ctx.save();
+      ctx.scale(hv.u, hv.u);
+      drawHud(ctx, hv, world, ui);
+      ctx.restore();
       if (T.Lab) T.Lab.hud(ctx, view, world);
     }
   }
 
   /* ---- being shown how --------------------------------------------------
    * One instruction at a time, over your own head, where you are looking. */
-  function drawTeach(ctx, p, t, a, time) {
+  function drawTeach(ctx, p, t, a, time, cam, view) {
     var x = ix(p, a) + p.w * 0.5, y = iy(p, a) - 40 + Math.sin(time * 5) * 2, i, w = 0, k;
     ctx.font = fontStr(22);
     ctx.textAlign = 'left';
     for (i = 0; i < t.say.length; i++) w += ctx.measureText(t.say[i][0]).width + (t.say[i][1] ? 18 : 0) + 12;
-    x -= (w - 12) * 0.5;
+    // never smaller than 16 on the glass, and never off the side of it
+    var half = view.w * 0.5 / cam.zoom, big = Math.min(Math.max(1, 16 / 22 / cam.zoom), (half - 8) * 2 / w);
+    k = half - w * big * 0.5 - 8;
+    x = M.clamp(x, cam.x - k, cam.x + k);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(big, big);
+    x = -(w - 12) * 0.5; y = 0;
     for (i = 0; i < t.say.length; i++) {
       k = ctx.measureText(t.say[i][0]).width;
       if (t.say[i][1]) {                                 // a keycap
@@ -9116,6 +9192,7 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
         x += k + 12;
       }
     }
+    ctx.restore();
   }
 
   T.FX = FX;
@@ -9216,6 +9293,12 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
     done: [['that is the whole game', 0]]
   };
 
+  var TAP = {
+    run: [['\u2192', 1], ['run', 0]],
+    jump: [['JUMP', 1], ['then', 0], ['TAP', 1], ['the ring', 0]]
+  };
+  function say(k) { return T.touch && TAP[k] || SAY[k]; }
+
   function store(v) { try { if (v) global.localStorage.setItem(KEY, v); return global.localStorage.getItem(KEY); } catch (e) { return '1'; } }
 
   // the ring a first-timer should shoot: ahead, above, and really hittable
@@ -9249,12 +9332,12 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
       out.hot = false; out.ring = null; out.say = null;
 
       if (at === 0) {
-        out.say = SAY.run;
+        out.say = say('run');
         if (p.cx() - x0 > 70) at = 1;
       } else if (at === 1) {
         var r = ringFor(w);
         // nothing to shoot from here: say nothing rather than something wrong
-        if (r) { out.say = SAY.jump; out.ring = r; }
+        if (r) { out.say = say('jump'); out.ring = r; }
         if (p.web) { at = 2; held = 0; }
       } else if (at === 2) {
         held += dt;
@@ -10446,6 +10529,10 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
   var renderAlpha = 1;          // how far through the current tick this frame is
   var soloIn = [null];
   var mouse = { sx: 0, sy: 0, wx: 0, wy: 0, down: false, right: false };
+  var pad = { left: false, right: false, jump: false, slow: false };   // the thumb buttons
+  var root = document.documentElement;
+  var tMove = document.getElementById('tmove'), tJump = document.getElementById('tjump');
+  var tSlow = document.getElementById('tslow'), tPause = document.getElementById('tpause');
   /* Where the shot is really going, after assist. `target` is last tick's
    * anchor, handed back to the solver so its choice stays sticky. */
   var aim = { x: 0, y: 0, wx: 0, wy: 0, res: null, target: null };
@@ -10594,6 +10681,8 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
 
   function show(name) {
     scene = name;
+    document.documentElement.dataset.scene = name;
+    if (name === 'play') measureTouch(); else clearPad();
     screens.title.classList.toggle('on', name === 'title' || inSettings);
     screens.results.classList.toggle('on', name === 'results');
     if (screens.pause) screens.pause.classList.toggle('on', name === 'pause' && !inSettings);
@@ -10648,10 +10737,18 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
     });
     about(null);
   }
+  // the same sentences for people with no mouse
+  T.words = function (s) {
+    if (!T.touch) return s;
+    return s.replace(/is on the right mouse button/, 'is the SLOW button').replace(/RIGHT MOUSE/, 'SLOW')
+      .replace(/<b>Space<\/b> to jump/, '<b>JUMP</b> to jump').replace(/\bclick\b/g, 'tap');
+  };
   function about(m) {
-    setHTML('modeAbout', m ? m.blurb + '<div class="facts">' + modeFacts(m) + '</div>'
-      : 'Swing from the rings. Reach the door. <b>Space</b> to jump, <b>click</b> to throw a line, let go to fly.');
+    aboutNow = m;
+    setHTML('modeAbout', m ? T.words(m.blurb) + '<div class="facts">' + modeFacts(m) + '</div>'
+      : T.words('Swing from the rings. Reach the door. <b>Space</b> to jump, <b>click</b> to throw a line, let go to fly.'));
   }
+  var aboutNow = null;
 
   /* Controls differ by mode — the meter and the wall kick only exist in two
    * of the three — so the legend is built from the mode rather than being a
@@ -10662,6 +10759,11 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
     if (mode.wallJump) k.push(['INTO WALL', 'slide, then JUMP to kick']);
     k.push(['R', 'restart'], ['ESC', 'back'], ['M', 'mute']);
     k = k.filter(function (p) { return p[0] !== 'M' && p[0] !== 'ESC'; });
+    if (T.touch) {
+      k = [['TAP A RING', 'thwip'], ['HOLD', 'swing'], ['LET GO', 'fly']];
+      if (mode.slowmo === 'meter') k.push(['SLOW', 'slow-mo']);
+      if (mode.wallJump) k.push(['INTO WALL', 'slide, then JUMP to kick']);
+    }
     var kh = document.getElementById('modeKeys');
     if (kh) kh.innerHTML = k.map(function (p) {
       return '<span><b>' + p[0] + '</b>' + p[1] + '</span>';
@@ -10758,6 +10860,7 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
 
     [setTab].forEach(function (grp) {
       SGROUPS[grp].forEach(function (key) {
+        if (key === 'aimAssist' && T.touch) key = 'touchAssist';
         var def = S.defs[key], cur = S.get(key);
         var row = document.createElement('div');
         row.className = 'srow';
@@ -11444,10 +11547,10 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
    * room. See net/protocol.js. */
   function captureInput() {
     if (scene === 'play') {
-      input.left = !!(keys.a || keys.arrowleft);
-      input.right = !!(keys.d || keys.arrowright);
-      input.jumpHeld = !!(keys[' '] || keys.w || keys.arrowup || keys.spacebar);
-      input.slowHeld = mouse.right || !!keys.shift;
+      input.left = !!(keys.a || keys.arrowleft || pad.left);
+      input.right = !!(keys.d || keys.arrowright || pad.right);
+      input.jumpHeld = !!(keys[' '] || keys.w || keys.arrowup || keys.spacebar || pad.jump);
+      input.slowHeld = mouse.right || !!keys.shift || pad.slow;
       updateAim();
       /* The assisted point, not the cursor. This is the only place assist
        * enters the game: from here on it is just "where they aimed", and the
@@ -11556,7 +11659,7 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
   global.addEventListener('keyup', function (ev) { keys[ev.key.toLowerCase()] = false; });
   global.addEventListener('blur', function () {
     pause();                      // reads the button before it is cleared
-    keys = {}; mouse.down = false; mouse.right = false;
+    keys = {}; mouse.down = false; mouse.right = false; finger = null; clearPad();
     // alt-tabbing out of a run is not a way to die
   });
   document.addEventListener('visibilitychange', function () {
@@ -11565,6 +11668,8 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
   });
   // browsers hold audio back until the first real gesture, wherever it lands
   document.addEventListener('pointerdown', function () { Audio.resume(); }, true);
+  // a phone only counts the finger coming up again
+  document.addEventListener('pointerup', function () { Audio.resume(); }, true);
   Audio.ahead();
 
   /* Screen cursor to world point, and then through aim assist.
@@ -11592,7 +11697,7 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
   }
 
   function assistLevel() {
-    return T.Settings ? (T.Settings.get('aimAssist') | 0) : 0;
+    return T.Settings ? (T.Settings.get(T.touch ? 'touchAssist' : 'aimAssist') | 0) : 0;
   }
 
   canvas.addEventListener('mousemove', function (ev) {
@@ -11620,6 +11725,115 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
     }
   });
   canvas.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
+
+  /* ---- touch ------------------------------------------------------------
+   * The finger is the mouse: put it on a ring to throw, keep it down to swing,
+   * lift it to let go. Running and jumping are buttons for the thumbs. Both
+   * feed the same input as the keyboard, so the simulation cannot tell. */
+  var finger = null;                       // the one that is holding the line
+
+  function clearPad() {
+    pad.left = pad.right = pad.jump = pad.slow = false;
+    if (tMove) [tMove, tJump, tSlow].forEach(function (el) { el.classList.remove('on', 'l', 'r'); });
+  }
+  function setTouch(on) {
+    if (T.touch === on) return;
+    T.touch = on;
+    root.classList.toggle('touch', on);
+    clearPad();
+    about(aboutNow);
+    if (picking && curMode) buildKeys(curMode);
+    measureTouch();
+  }
+  /* How much of the screen the buttons cover, so the HUD can stay out of it. */
+  function measureTouch() {
+    root.classList.toggle('slowmo', !!(world && world.mode.slowmo === 'meter'));
+    if (!T.touch) return;
+    var m = tMove.getBoundingClientRect(), j = tJump.getBoundingClientRect(), p = tPause.getBoundingClientRect();
+    if (!m.width) return;
+    var top = tSlow.offsetWidth ? tSlow.getBoundingClientRect().top : j.top;
+    T.keep = { bottom: global.innerHeight - j.top + 4, stack: global.innerHeight - top + 4, left: m.right, right: global.innerWidth - j.left,
+      corner: global.innerWidth - p.left - 8 };
+  }
+
+  function aimAt(ev) {
+    var r = canvas.getBoundingClientRect();
+    mouse.sx = ev.clientX - r.left;
+    mouse.sy = ev.clientY - r.top;
+    updateAim();
+  }
+  function grab(el, ev) { try { el.setPointerCapture(ev.pointerId); } catch (e) { /* already gone */ } }
+  canvas.addEventListener('pointerdown', function (ev) {
+    if (ev.pointerType === 'mouse') return;
+    ev.preventDefault();
+    if (scene !== 'play') return;
+    grab(canvas, ev);
+    finger = ev.pointerId;                 // the newest finger is the one that counts
+    aim.target = null;
+    aimAt(ev);
+    mouse.down = true;
+    input.firePressed = true;
+  });
+  canvas.addEventListener('pointermove', function (ev) { if (ev.pointerId === finger) aimAt(ev); });
+  function lift(ev) {
+    if (ev.pointerId !== finger) return;
+    finger = null;
+    mouse.down = false;
+    if (scene === 'play') input.fireReleased = true;
+  }
+  global.addEventListener('pointerup', lift);
+  global.addEventListener('pointercancel', lift);
+  // or the browser sends a pretend mouse after every tap
+  canvas.addEventListener('touchstart', function (ev) { ev.preventDefault(); }, { passive: false });
+
+  // one bar for both ways, so a thumb can slide across without lifting
+  function steer(ev) {
+    var r = tMove.getBoundingClientRect(), right = ev.clientX > r.left + r.width * 0.5;
+    pad.left = !right; pad.right = right;
+    tMove.classList.toggle('r', right); tMove.classList.toggle('l', !right);
+  }
+  function thumb(el, down, move, up) {
+    var id = null;
+    el.addEventListener('pointerdown', function (ev) {
+      ev.preventDefault();
+      if (scene !== 'play') return;
+      id = ev.pointerId; grab(el, ev); down(ev);
+    });
+    if (move) el.addEventListener('pointermove', function (ev) { if (ev.pointerId === id && scene === 'play') move(ev); });
+    function end(ev) { if (ev.pointerId === id) { id = null; up(); } }
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('touchstart', function (ev) { ev.preventDefault(); }, { passive: false });
+    el.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
+  }
+  thumb(tMove, steer, steer, function () { pad.left = pad.right = false; tMove.classList.remove('l', 'r'); });
+  thumb(tJump, function () { pad.jump = input.jumpPressed = true; tJump.classList.add('on'); }, null,
+    function () { pad.jump = false; tJump.classList.remove('on'); });
+  thumb(tSlow, function () { pad.slow = true; tSlow.classList.add('on'); }, null,
+    function () { pad.slow = false; tSlow.classList.remove('on'); });
+  function padPause() { if (net) { if (!toLobby()) toMenu(); } else pause(); }
+  tPause.addEventListener('click', padPause);
+  // a second finger never makes a click, so with a thumb on the arrows this is the only way in
+  tPause.addEventListener('touchend', function (ev) {
+    ev.preventDefault();
+    var t = ev.changedTouches[0];
+    if (scene === 'play' && tPause.contains(document.elementFromPoint(t.clientX, t.clientY))) padPause();
+  });
+
+  // whichever hand moved last decides: plenty of laptops have both
+  document.addEventListener('pointerdown', function (ev) { setTouch(ev.pointerType !== 'mouse'); }, true);
+  document.addEventListener('pointermove', function (ev) { if (ev.pointerType === 'mouse') setTouch(false); }, true);
+
+  // the slow-mo meter is on its button here, since there is no cursor to wear it
+  var slowShown = -1;
+  function drawSlowKey() {
+    if (!T.touch || world.mode.slowmo !== 'meter') return;
+    var v = Math.round(world.slowCharge * 50) / 50 + (world.slowLock ? 2 : 0);
+    if (v === slowShown) return;
+    slowShown = v;
+    tSlow.style.setProperty('--left', Math.round(world.slowCharge * 100) + '%');
+    tSlow.classList.toggle('dry', !!world.slowLock);
+  }
 
   /* ---- events -> sound, particles, camera -------------------------------
    * Every event carries the body it happened to, so four players make four
@@ -11876,13 +12090,19 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
   /* Departure Mono is only sharp when its 11px grid lands on whole device
    * pixels. At 125% display scaling nothing in a fixed 11/22/33 scale does, so
    * pick the nearest size that is n x 11 real pixels and hand it to the page.
-   * The canvas asks T.crisp() for the same answer. */
-  function crisp(want, dpr) { return Math.max(1, Math.round(want * dpr / 11)) * 11 / dpr; }
+   * The canvas asks T.crisp() for the same answer.
+   *
+   * Menus are enlarged by --z on big windows. --vw and --vh are one hundredth
+   * of the window measured inside that, so sizes in the page can use them. */
   function typeScale() {
-    var d = global.devicePixelRatio || 1, st = document.documentElement.style;
-    var small = crisp(14, d), wide = Math.min(1, view.w / 1000);
-    [['micro', small], ['small', small], ['body', small], ['lead', crisp(22, d)], ['head', crisp(33 * wide, d)],
-      ['display', crisp(44 * wide, d)], ['clock', crisp(66 * wide, d)], ['mark', crisp(Math.min(132, view.w * 0.13, view.h * 0.2), d)]]
+    var d = global.devicePixelRatio || 1, st = document.documentElement.style, z = T.uiScale(view);
+    function crisp(want) { return T.crisp(want * z, d) / z; }
+    var w = view.w / z, h = view.h / z, upright = view.h > view.w;
+    var small = crisp(14), wide = Math.max(0.67, Math.min(1, w / (T.touch || upright ? 700 : 1000)));
+    st.setProperty('--z', z); st.setProperty('--vw', w / 100 + 'px'); st.setProperty('--vh', h / 100 + 'px');
+    [['micro', small], ['small', small], ['body', small], ['lead', crisp(22)], ['head', crisp(33 * wide)],
+      ['display', crisp(44 * wide)], ['clock', crisp(66 * wide)],
+      ['mark', crisp(Math.min(132, w * (upright ? 0.2 : 0.13), h * 0.2))]]
       .forEach(function (t) { st.setProperty('--t-' + t[0], t[1] + 'px'); });
   }
 
@@ -11900,7 +12120,7 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
       ? 'pixelated' : 'auto';
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   }
-  global.addEventListener('resize', function () { adaptSettle(1000); resize(); });
+  global.addEventListener('resize', function () { adaptSettle(1000); resize(); measureTouch(); });
   /* A settings change can alter the backing-store size, so re-fit immediately.
    * It also invalidates whatever the scaler had concluded — the frames it
    * judged were drawn at a different quality — so the measurement restarts.
@@ -11914,6 +12134,8 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
     adaptSettle();
     resize();
   };
+
+  setTouch(!!(global.matchMedia && global.matchMedia('(hover: none) and (pointer: coarse)').matches));
 
   var wasSliding = false;
   var ui = { time: 0, alpha: 1, best: null, aim: null, match: null,
@@ -12033,7 +12255,9 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
     ui.time = uiTime;
     ui.alpha = scene === 'play' ? renderAlpha : 1;
     ui.best = uiBest;
-    ui.aim = scene === 'play' && world.state === 'playing' ? aim : null;
+    // on glass the crosshair is only true while a finger is down
+    ui.aim = scene === 'play' && world.state === 'playing' && (!T.touch || mouse.down) ? aim : null;
+    drawSlowKey();
     ui.match = net ? match : null;
     ui.stalled = !!(net && net.stalled);
     ui.ghost = ghost && !ghost.done ? ghost : null;
@@ -12116,7 +12340,7 @@ if (typeof location !== 'undefined' && /[?&]mocks(?:[=&]|$)/.test(location.searc
   function drawFps() {
     // bottom RIGHT: the bottom-left corner already belongs to the speed bar,
     // and the two were drawing on top of each other
-    var mode = T.Q.fpsShow, x = view.w - 12, y = view.h - 12;
+    var mode = T.Q.fpsShow, x = view.w - 12, y = view.h - 12 - (T.touch ? T.keep.bottom : 0);
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
     if (mode === 2) {
       var w = 120, h = 30, gx = x - w, gy = y - h - 14;

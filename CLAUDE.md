@@ -62,3 +62,11 @@ Static Astro site of small games. See README.md for structure and the look.
 - The houses are 3D renders packed in `street.webp`: `docs/chismis/art/barangay.py` (Blender), then `docs/chismis/art/pack.py`, which prints the `ART` line for `scene.js`.
 - In `scene.js` only the lit part of the window is repainted (`area`) and the light map is an eighth of the size. Check speed at a full 1920x970 window.
 - Cartridge: `python docs/chismis/cart.py`, then `python tools/ink.py chismis`. Sounds, pictures and licences: `docs/chismis/sounds.md`. Real recordings only.
+
+## Thwip (`src/games/thwip/`, code in `public/games/thwip/`)
+
+- Plays by mouse and keyboard, or by touch. The last pointer used decides which (`T.touch`), live. With a mouse nothing may look or play differently than before touch was added.
+- Touch: slide the left pad to run, buttons for jump and slow, tap and hold a ring to swing. Aim help on touch is its own setting (`touchAssist`, Standard); on PC it stays off.
+- Phones send no click for a second finger, so buttons used during play also listen to `touchend`.
+- Panels zoom with the window (`--z`, `--vw`, `--vh`, set by `typeScale()`). Check phone, sideways phone, tablet and wide.
+- After changing `thwip.js`, change the `?` part of its address in `index.html`, or browsers keep the old one.
