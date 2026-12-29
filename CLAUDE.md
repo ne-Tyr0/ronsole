@@ -35,7 +35,7 @@ Static Astro site of small games. See README.md for structure and the look.
 - Figures: one outline round the whole body, no lines inside, depth by tone. They are drawn from a sheet of ready-made parts (`doll` in `arcade.js`), three times faster than stroking them. `G.Arc.slow = 1` in the console switches to the slow way, to compare.
 - The canvas gets softer by itself on slow machines and goes back if that didn't help. Check speed at a full 1920x970 window, not only at phone size.
 - Signs are painted into the scenery, so the title font must load first; the game waits up to 1.2 s and repaints if it is late. Fonts (Dela Gothic One, Atkinson Hyperlegible, both OFL) are in `fonts/`, latin letters only.
-- Layouts: phone, wide window, and a phone held sideways (`max-height: 560px`). Check all three.
+- Layouts: phone, wide window, and a phone held sideways (`max-height: 560px`). Check all three. `scale()` in `play-ui.js` zooms the whole game on big and very small screens, so style.css only ever sees a normal size; `--home` and `--under` keep the way home clear at its true size.
 - Music: five Komiku songs (CC0), each a calm and a loud version that must keep the same length and line up on the beat. Menus play calm, matches play loud. `SONGS` in `sound.js`.
 - Sound effects and jingles: real recordings only, no tone generators. `docs/roofed/sounds.md` lists sources, licences and how to rebuild. `docs/roofed/sound/cut_audio.py` cuts them, `pack.py` joins the short ones in `audio/hits.bin` and prints their cut positions (`PACK` in `sound.js`). Ask the owner before downloading new ones.
 - All players and clubs are invented. Don't add real athletes, or names that play on theirs.

@@ -24,7 +24,14 @@ const dress = () => { const v = G.Scene.V[g.club.at] || G.Scene.V.court, [a, b] 
 const sfx = (n, o) => G.sfx(n, o), air = () => { const p = screen === 'home' && tab === 'practice'; G.tune(screen === 'match' ? 'match' : 'home'); G.bed((G.Scene.V[p ? 'yard' : g.club.at] || {}).amb); };
 const goals = c => ['Win', 'Lose 2 points or fewer', c.goal[2]];
 
-const frame = $('#frame'), cv = $('#game'), ctx = cv.getContext('2d'), DPR = Math.min(2, devicePixelRatio || 1);
+const frame = $('#frame'), cv = $('#game'), ctx = cv.getContext('2d');
+let DPR = 1;
+/* the whole game is laid out for a phone or a laptop and enlarged from there, so a tablet or a big window gets the same picture, bigger. the way home keeps its own size, so the room for it (--home, --under) is worked out in real pixels */
+function scale() {
+  const w = innerWidth, h = innerHeight; if (!w || !h) return; const z = Math.min(3, w > h ? (w < 640 ? w / 640 : Math.max(1, Math.min(w / 1280, h / 760))) : w < 320 ? w / 320 : Math.max(1, Math.min(w / 540, h / 900)));
+  DPR = Math.min(2, devicePixelRatio || 1) * z; frame.style.zoom = z; frame.style.setProperty('--home', (w < 700 || h < 560 ? 122 : 156) / z + 'px'); frame.style.setProperty('--under', (w < 700 || h < 560 ? 50 : 60) / z + 'px');
+}
+scale();
 let screen = '', tab = 'team', W = 0, H = 0, res = DPR, quality = 1, before = 0, settled = false, narrow = true, paused = false, view = { floor: .66, unit: 60, lx: 1.9, vw: 6 }, homeKey = '', shown = 0, res0 = null;
 
 /* ---- things that move on the page ---- */
@@ -105,7 +112,7 @@ const score = k => { const [a, b] = $$('#score b'), s = g.score; for (const [e, 
 const lum = h => { const n = parseInt(h.slice(1), 16), f = v => { v /= 255; return v < .04 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(n >> 16) + .7152 * f(n >> 8 & 255) + .0722 * f(n & 255); };
 const LESSON = { serve: ['tap', 'Tap when the ring closes', 'Space'], smash: ['tap', 'Net is open. Tap to smash', 'Space'], tip: ['up', 'Hands are up. Swipe up to tip it over', 'Up arrow'], long: ['side', 'They stand close. Swipe across to go long', 'Right arrow'], block: ['tap', 'Red ring, their hit. Tap to block', 'Space'], save: ['down', 'Dotted ring, a tip. Swipe down to save it', 'Down arrow'], recv: ['tap', 'Red ring on their serve. Tap to pass it', 'Space'] };
 g.onScore = score; g.onEnd = r => setTimeout(() => { if (screen === 'match') result(r); }, 900);
-g.onLesson = (l, nag) => { const e = $('#lesson'); if (!l) { e.hidden = true; return; } const [k, t, key] = LESSON[l.id], turn = g.club.flip && k !== 'tap' && k !== 'side' ? (k === 'up' ? 'down' : 'up') : k; if (!nag) { e.innerHTML = `${hand(turn)}<div><b>${t}</b><span>or press ${key}</span></div>`; e.hidden = false; } else if (!G.calm) e.animate([{ transform: 'translateX(-50%)' }, { transform: 'translateX(calc(-50% - 6px))' }, { transform: 'translateX(calc(-50% + 6px))' }, { transform: 'translateX(-50%)' }], { duration: 180 }); };
+g.onLesson = (l, nag) => { const e = $('#lesson'); if (!l) { e.hidden = true; return; } const [k, t, key] = LESSON[l.id], turn = g.club.flip && k !== 'tap' && k !== 'side' ? (k === 'up' ? 'down' : 'up') : k; if (!nag) { e.innerHTML = `${hand(turn)}<div><b>${t}</b><span class="key">or press ${key}</span></div>`; e.hidden = false; } else if (!G.calm) e.animate([{ translate: '0' }, { translate: '-6px' }, { translate: '6px' }, { translate: '0' }], { duration: 180 }); };
 const done = r => { g.s.at = r.won && r.n + 1 <= g.s.top ? r.n + 1 : r.n; };
 let armed = 0;
 const ACTS = {
@@ -128,7 +135,7 @@ addEventListener('keydown', e => {
 });
 
 /* ---- layout and loop ---- */
-function place() { const w = frame.clientWidth, h = frame.clientHeight; if (!w || !h) return; W = w; H = h; narrow = w < 700; res = Math.max(W > 1000 ? .62 : 1, Math.min(DPR, Math.sqrt(2.6e6 / (W * H))) * quality); cv.width = Math.round(W * res); cv.height = Math.round(H * res); aim(1); $$('canvas', frame).forEach(c => { if (c !== cv) c._s = null; }); if (screen === 'home') stills(); }
+function place() { scale(); const w = frame.clientWidth, h = frame.clientHeight; if (!w || !h) return; W = w; H = h; narrow = w < 700; res = Math.max(W > 1000 ? .62 : 1, Math.min(DPR, Math.sqrt(2.6e6 / (W * H))) * quality); cv.width = Math.round(W * res); cv.height = Math.round(H * res); aim(1); $$('canvas', frame).forEach(c => { if (c !== cv) c._s = null; }); if (screen === 'home') stills(); }
 function aim(k) {
   const flat = H < 560 && W >= 540; /* a phone held sideways */ let f, u, lx = 1.9; view.free = false; view.side = flat ? (430 - W / 2) / Math.min(W / 6.4, H / 5.4) + 1.2 : narrow ? -.25 : -.5; if (screen === 'match') { f = narrow ? .79 : .78; u = narrow ? Math.min(W / 6.2, H / 7.2) : Math.min(W / 9.4, H / 6.6); } else if (tab === 'practice') { f = .64; u = narrow && !flat ? W / 4.1 : Math.min(W / 6.4, H / 5.4); } else { const top = $('#next').offsetTop; f = narrow ? (top - 26) / H : (H - 330) / H; u = narrow ? Math.min(W / 6, top / 3.7) : Math.min(W / 9.5, (H - 330) / 3.6); lx = narrow ? 1.9 : 1.15; if (flat) { f = 112 / H; u = 62; lx = 0; } /* wide windows have room to stand the court beside the Play card */ else if (W >= 1280) { u = Math.min(u, (W - 470) / 9.9); lx = (W / 2 - 470) / u - 4.9; view.free = true; } }
   for (const [n, v] of [['floor', f], ['unit', u], ['lx', lx]]) view[n] += (v - view[n]) * k; view.vw = W / view.unit; view.ref = narrow ? Math.min(W / 6.2, H / 7.2) : Math.min(W / 9.4, H / 6.6); g.view = view;
