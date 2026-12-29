@@ -14,8 +14,11 @@ let sheet, ground, dirt, W = 0, H = 0, dpr = 1, size = 100, spots = [], kinds = 
 
 export const ready = Promise.all(['street', 'ground', 'path'].map(load)).then((p) => { [sheet, ground, dirt] = p; });
 
+const LEAST = 160; // pixels
 // Works out where everything stands. Streets are drawn tall; in a wide space they lie on their side. Returns the spots, in window pixels.
-export function lay(next, n, box, who) {
+export function lay(next, n, room, who) {
+  // A tab opened in the background or a tiny window can leave no room at all: lay out for a small one, or the loop over the props never ends.
+  const box = { left: room.left, top: room.top, width: Math.max(LEAST, room.width), height: Math.max(LEAST, room.height) };
   street = next; const flip = box.width > box.height, at = street.at.map(([x, y]) => (flip ? [y, x] : [x, y]));
   const cols = Math.max(...at.map((a) => a[0])) + 1, rows = Math.max(...at.map((a) => a[1])) + 1;
   size = Math.min(190, (box.width / cols) * 0.88, (box.height / (rows + 0.1)) * 0.87);
@@ -36,13 +39,13 @@ export function lay(next, n, box, who) {
 }
 
 function paint(n) {
-  W = innerWidth; H = innerHeight; dpr = Math.min(2, devicePixelRatio || 1, Math.sqrt(2.6e6 / (W * H)) + 0.01);
+  W = Math.max(LEAST, innerWidth); H = Math.max(LEAST, innerHeight); dpr = Math.min(2, devicePixelRatio || 1, Math.sqrt(2.6e6 / (W * H)) + 0.01);
   const w = Math.round(W * dpr), h = Math.round(H * dpr); lightKey = '';
   if (cv.width !== w || cv.height !== h) { for (const c of [g, moon, lamp, glow]) { c.canvas.width = w; c.canvas.height = h; } spill.canvas.width = Math.ceil(W / SOFT); spill.canvas.height = Math.ceil(H / SOFT); g.imageSmoothingQuality = 'high'; }
   glow.setTransform(1, 0, 0, 1, 0, 0); glow.globalCompositeOperation = 'source-over'; glow.clearRect(0, 0, w, h);
   // The part of the window that light can reach, in whole steps of the small light map. Nothing outside it is ever repainted.
   const xs = spots.map((p) => p[0]), ys = spots.map((p) => p[1]), down = (v) => Math.max(0, Math.floor(v / SOFT)), up = (v, top) => Math.min(top, Math.ceil(v / SOFT));
-  const x0 = down(Math.min(...xs) - size * 1.1), y0 = down(Math.min(...ys) - size), x1 = up(Math.max(...xs) + size * 1.1, spill.canvas.width), y1 = up(Math.max(...ys) + size, spill.canvas.height); area = [x0, y0, x1 - x0, y1 - y0];
+  const x0 = down(Math.min(...xs) - size * 1.1), y0 = down(Math.min(...ys) - size), x1 = up(Math.max(...xs) + size * 1.1, spill.canvas.width), y1 = up(Math.max(...ys) + size, spill.canvas.height); area = [x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0)];
   const pic = size / WIDE, tile = (img, squash, zoom) => { const p = moon.createPattern(img, 'repeat'), k = (pic * TILE * zoom) / img.width; p.setTransform(new DOMMatrix([k * dpr, 0, 0, k * dpr * squash, n * 97, n * 53])); return p; };
   moon.setTransform(1, 0, 0, 1, 0, 0); moon.fillStyle = tile(ground, 0.84, 1); moon.fillRect(0, 0, cv.width, cv.height);
   // Quieter grass, with the moon coming through in patches.

@@ -70,6 +70,10 @@ li canvas { display: block; width: 92px; height: 74px; } .keysnote { margin-top:
   body > header { margin-top: -34px; padding: 0 250px; } #say { font-size: 38px; } #hint { font-size: 20px; }
   #tally { gap: 18px; } #count { font-size: 22px; } #lights svg { height: 54px; } #end:not([hidden]) { width: 650px; display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: center; } .sign { margin: 0; } .keys { flex-direction: column; } #what { font-size: 38px; }
 }
+/* not wide enough for the words to sit beside the buttons: they go under them */
+@media (min-width: 700px) and (max-width: 1099px) and (min-height: 561px) {
+  body { grid-template-rows: 58px 96px minmax(0, 1fr) 134px; } body > header { margin-top: -6px; padding: 0 24px; } #say { font-size: 34px; }
+}
 /* a phone on its side: words in a column on the left, the street gets the rest */
 @media (max-height: 560px) and (min-width: 560px) {
   body { grid-template: '. board' 44px 'nav board' 46px 'head board' minmax(0, 1fr) 'foot board' auto / 268px minmax(0, 1fr); }
