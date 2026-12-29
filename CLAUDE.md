@@ -49,3 +49,14 @@ Static Astro site of small games. See README.md for structure and the look.
 - Pressing counts on the way down, not on release.
 - The stopwatch is the one on the cartridge. The clock talks in short, dry lines.
 - Sounds are real recordings: `docs/stop-at-ten/sounds.md`.
+
+## Chismis (`src/games/chismis/`, code in `public/games/chismis/`)
+
+- Gossip spreads one house along every path each turn, and you shut one window a turn. Sixty streets, opened one after the other.
+- `rules.js` is the whole game with no graphics. `streets.js` is generated: `node docs/chismis/make.mjs` makes and exactly solves every street, adding `check` only tests them. Mashing must fail and thinking ahead must pay.
+- `stories.js` is the gossip: seven lines a story, worse each turn. Invented people only.
+- Streets are drawn tall and lie on their side in wide windows. Check phone, wide, and a phone held sideways.
+- Look: a barangay at night seen from above, light only where the gossip is. Signs are painted jeepney boards. `scene.js` draws it on one canvas and only while something moves; the sparks on the paths are page elements.
+- The houses are 3D renders packed in `street.webp`: `docs/chismis/art/barangay.py` (Blender), then `docs/chismis/art/pack.py`, which prints the `ART` line for `scene.js`.
+- In `scene.js` only the lit part of the window is repainted (`area`) and the light map is an eighth of the size. Check speed at a full 1920x970 window.
+- Cartridge: `python docs/chismis/cart.py`, then `python tools/ink.py chismis`. Sounds, pictures and licences: `docs/chismis/sounds.md`. Real recordings only.
