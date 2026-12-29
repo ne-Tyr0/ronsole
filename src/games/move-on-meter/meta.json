@@ -4,5 +4,6 @@
   "added": "2026-12-23",
   "color": "#7a45d6",
   "image": "games/move-on-meter/share.png",
-  "bar": "#0a1230"
+  "bar": "#0a1230",
+  "draft": true
 }
